@@ -67,3 +67,74 @@ model Review {
 
   @@unique([bookId, userId]) // one review per user per book
 }
+
+enum BorrowStatus {
+  REQUESTED
+  APPROVED
+  BORROWED
+  RETURNED
+  OVERDUE
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model BorrowRequest {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  bookId      Int
+  // Snapshot of the book at request time — a historical record must not
+  // silently change if the catalog entry is later edited or deleted.
+  bookTitle   String
+  bookAuthor  String
+  status      BorrowStatus @default(REQUESTED)
+  requestDate DateTime     @default(now())
+  dueDate     DateTime?
+  returnDate  DateTime?
+  fineAmount  Float        @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status])
+}
+
+model Space {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  capacity Int       @default(1)
+  bookings Booking[]
+}
+
+model Booking {
+  id        Int           @id @default(autoincrement())
+  spaceId   Int
+  userId    Int
+  date      DateTime      @db.Date
+  startTime String        // "09:00"
+  endTime   String        // "11:00"
+  status    BookingStatus @default(CONFIRMED)
+  createdAt DateTime      @default(now())
+
+  space Space @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([spaceId, date])
+}
+
+model User {
+  // ... existing fields ...
+  reviews        Review[]
+  borrowRequests BorrowRequest[]   // ← add
+  bookings       Booking[]         // ← add
+}
+
+model Book {
+  // ... existing fields ...
+  reviews        Review[]
+  borrowRequests BorrowRequest[]   // ← add
+}

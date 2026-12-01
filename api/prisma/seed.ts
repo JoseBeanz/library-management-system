@@ -94,3 +94,12 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+
+const spaces = [
+  { name: 'Room A (4 seats)', capacity: 4 },
+  { name: 'Room B (6 seats)', capacity: 6 },
+  { name: 'Quiet Study Booth (1 seat)', capacity: 1 },
+];
+for (const s of spaces) {
+  await prisma.space.upsert({ where: { name: s.name }, update: {}, create: s });
+}
