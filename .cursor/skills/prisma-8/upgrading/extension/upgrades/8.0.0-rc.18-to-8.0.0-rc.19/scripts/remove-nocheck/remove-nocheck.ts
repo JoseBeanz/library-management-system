@@ -36,7 +36,8 @@ const HASH = /^[0-9a-f]{64}$/;
 const TEMPORARY_SUFFIX = '.remove-nocheck-tmp';
 
 function isRecord(value: unknown): value is JsonRecord {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
@@ -75,22 +76,46 @@ function canonicalizeJson(value: Json): string {
 
 type PathSegment = string | readonly string[];
 
-function matchesPath(path: readonly string[], pattern: readonly PathSegment[]): boolean {
+function matchesPath(
+  path: readonly string[],
+  pattern: readonly PathSegment[],
+): boolean {
   if (path.length !== pattern.length) return false;
   return pattern.every((segment, index) => {
     const value = path[index];
     if (value === undefined) return false;
     if (segment === '*') return true;
-    return typeof segment === 'string' ? value === segment : segment.includes(value);
+    return typeof segment === 'string'
+      ? value === segment
+      : segment.includes(value);
   });
 }
 
 const SQL_PRESERVED_EMPTY: readonly (readonly PathSegment[])[] = [
   ['storage', 'namespaces', '*', 'entries', 'table'],
   ['storage', 'namespaces', '*', 'entries', 'table', '*'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', ['uniques', 'indexes', 'foreignKeys']],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    ['uniques', 'indexes', 'foreignKeys'],
+  ],
   ['storage', 'namespaces', '*', 'entries', 'table', '*', 'indexes', 'unique'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', 'columns', '*', 'default', 'value'],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    'columns',
+    '*',
+    'default',
+    'value',
+  ],
 ];
 const COLUMN_DEFAULT_VALUE: readonly PathSegment[] = [
   'storage',
@@ -144,24 +169,30 @@ function isDefaultValue(value: Json): boolean {
 function isPreservedEmpty(path: readonly string[], key: string): boolean {
   if (key === 'nullable') return true;
   if (key === 'elementNullable' && path.at(-2) === 'many') return true;
-  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern))) return true;
+  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern)))
+    return true;
   if (
     path.length >= COLUMN_DEFAULT_VALUE.length &&
-    matchesPath(path.slice(0, COLUMN_DEFAULT_VALUE.length), COLUMN_DEFAULT_VALUE)
+    matchesPath(
+      path.slice(0, COLUMN_DEFAULT_VALUE.length),
+      COLUMN_DEFAULT_VALUE,
+    )
   )
     return true;
   return SQL_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern));
 }
 
 function omitDefaults(value: Json, path: readonly string[]): Json {
-  if (Array.isArray(value)) return value.map((item) => omitDefaults(item, path));
+  if (Array.isArray(value))
+    return value.map((item) => omitDefaults(item, path));
   if (!isRecord(value)) return value;
   const result: JsonRecord = {};
   for (const [key, child] of Object.entries(value)) {
     const childPath = [...path, key];
     if (key === '_generated') continue;
     if (key === 'generated' && child === false) continue;
-    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction') continue;
+    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction')
+      continue;
     if (isDefaultValue(child) && !isPreservedEmpty(childPath, key)) continue;
     result[key] = omitDefaults(child, childPath);
   }
@@ -195,11 +226,15 @@ function sortTableArrays(storage: Json): Json {
       const sortedTable: JsonRecord = { ...table };
       for (const key of ['checks', 'indexes', 'uniques']) {
         const list = table[key];
-        if (Array.isArray(list)) sortedTable[key] = [...list].sort(compareByName);
+        if (Array.isArray(list))
+          sortedTable[key] = [...list].sort(compareByName);
       }
       sortedTables[tableName] = sortedTable;
     }
-    sortedNamespaces[namespaceId] = { ...namespace, entries: { ...entries, table: sortedTables } };
+    sortedNamespaces[namespaceId] = {
+      ...namespace,
+      entries: { ...entries, table: sortedTables },
+    };
   }
   return { ...storage, namespaces: sortedNamespaces };
 }
@@ -241,7 +276,10 @@ function computeStorageHash(contract: JsonRecord): string {
   const { storageHash: _published, ...withoutHash } = storage;
   const hashed: JsonRecord = {
     schemaVersion: '1',
-    targetFamily: typeof contract['targetFamily'] === 'string' ? contract['targetFamily'] : '',
+    targetFamily:
+      typeof contract['targetFamily'] === 'string'
+        ? contract['targetFamily']
+        : '',
     target: typeof contract['target'] === 'string' ? contract['target'] : '',
     profileHash: '',
     roots: {},
@@ -258,12 +296,16 @@ function computeStorageHash(contract: JsonRecord): string {
     storage: sortTableArrays(withoutDefaults['storage'] ?? {}),
   };
   const sorted = sortKeys(withSortedStorage);
-  return isRecord(sorted) ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2)) : '';
+  return isRecord(sorted)
+    ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2))
+    : '';
 }
 
 function computeMigrationHash(metadata: JsonRecord, ops: Json): string {
   const { migrationHash: _migrationHash, ...withoutHash } = metadata;
-  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(sha256);
+  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(
+    sha256,
+  );
   return sha256(canonicalizeJson(parts));
 }
 
@@ -293,7 +335,9 @@ function isFile(path: string): boolean {
 
 /** A file, or a link to one: the script reads and writes through links to files. */
 function isFileEntry(dir: string, entry: Dirent): boolean {
-  return entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)));
+  return (
+    entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)))
+  );
 }
 
 /** A file the script reads, by the path it was reached through: its own path rather than a link's. */
@@ -323,8 +367,12 @@ function listFiles(root: string): ProjectFiles {
         leftovers.push(path);
         continue;
       }
-      if (entry.isDirectory() || (entry.isSymbolicLink() && isDirectory(path))) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.')) visit(path);
+      if (
+        entry.isDirectory() ||
+        (entry.isSymbolicLink() && isDirectory(path))
+      ) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.'))
+          visit(path);
         continue;
       }
       if (!isFileEntry(dir, entry)) continue;
@@ -338,12 +386,19 @@ function listFiles(root: string): ProjectFiles {
   visit(root);
   const files = [...found.values()];
   const named = (test: (file: FoundFile, name: string) => boolean): string[] =>
-    files.filter((file) => test(file, basename(file.path))).map((file) => file.path);
+    files
+      .filter((file) => test(file, basename(file.path)))
+      .map((file) => file.path);
   return {
     json: named((_file, name) => name.endsWith('.json')),
     migrationJson: named((_file, name) => name === 'migration.json'),
-    refs: named((file, name) => name.endsWith('.json') && basename(dirname(file.path)) === 'refs'),
-    migrationTs: named((file, name) => name === 'migration.ts' && file.inMigrationPackage),
+    refs: named(
+      (file, name) =>
+        name.endsWith('.json') && basename(dirname(file.path)) === 'refs',
+    ),
+    migrationTs: named(
+      (file, name) => name === 'migration.ts' && file.inMigrationPackage,
+    ),
     leftovers,
   };
 }
@@ -357,7 +412,10 @@ function isSnapshotContract(path: string): boolean {
   );
 }
 
-function replaceQuotedHashes(text: string, hashes: ReadonlyMap<string, string>): string {
+function replaceQuotedHashes(
+  text: string,
+  hashes: ReadonlyMap<string, string>,
+): string {
   return text.replace(/"([0-9a-f]{64})"/g, (match: string, hash: string) => {
     const next = hashes.get(hash);
     return next === undefined ? match : `"${next}"`;
@@ -373,8 +431,14 @@ function readDirectory(dir: string): Map<string, string> {
   return files;
 }
 
-function sameFiles(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
-  return a.size === b.size && [...a].every(([name, content]) => b.get(name) === content);
+function sameFiles(
+  a: ReadonlyMap<string, string>,
+  b: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([name, content]) => b.get(name) === content)
+  );
 }
 
 function temporaryPath(path: string): string {
@@ -383,7 +447,8 @@ function temporaryPath(path: string): string {
 
 function writeWithModeOf(path: string, text: string, modeSource: string): void {
   writeFileSync(path, text);
-  if (existsSync(modeSource)) chmodSync(path, statSync(modeSource).mode & 0o7777);
+  if (existsSync(modeSource))
+    chmodSync(path, statSync(modeSource).mode & 0o7777);
 }
 
 function writeFile(path: string, text: string): void {
@@ -393,7 +458,11 @@ function writeFile(path: string, text: string): void {
   renameSync(temporary, target);
 }
 
-function writeDirectory(dir: string, files: ReadonlyMap<string, string>, sourceDir: string): void {
+function writeDirectory(
+  dir: string,
+  files: ReadonlyMap<string, string>,
+  sourceDir: string,
+): void {
   const temporary = temporaryPath(dir);
   mkdirSync(temporary);
   for (const [name, text] of files)
@@ -466,12 +535,27 @@ function readJsonString(typeId: string, json: Json): string {
   return typeof json === 'string' ? json : refuseJsonValue(typeId, 'a string');
 }
 
-function readJsonMatching(typeId: string, json: Json, pattern: RegExp, form: string): string {
-  return typeof json === 'string' && pattern.test(json) ? json : refuseJsonValue(typeId, form);
+function readJsonMatching(
+  typeId: string,
+  json: Json,
+  pattern: RegExp,
+  form: string,
+): string {
+  return typeof json === 'string' && pattern.test(json)
+    ? json
+    : refuseJsonValue(typeId, form);
 }
 
-function readJsonInteger(typeId: string, json: Json, min: number, max: number): Json {
-  return typeof json === 'number' && Number.isInteger(json) && json >= min && json <= max
+function readJsonInteger(
+  typeId: string,
+  json: Json,
+  min: number,
+  max: number,
+): Json {
+  return typeof json === 'number' &&
+    Number.isInteger(json) &&
+    json >= min &&
+    json <= max
     ? json
     : refuseJsonValue(typeId, `an integer from ${min} to ${max}`);
 }
@@ -482,7 +566,8 @@ const INT64_MAX = 2n ** 63n - 1n;
 function readInt8(json: Json): Json {
   const expected = `a decimal integer string from ${INT64_MIN} to ${INT64_MAX}`;
   const value = BigInt(readJsonMatching('pg/int8', json, /^-?\d+$/, expected));
-  if (value < INT64_MIN || value > INT64_MAX) return refuseJsonValue('pg/int8', expected);
+  if (value < INT64_MIN || value > INT64_MAX)
+    return refuseJsonValue('pg/int8', expected);
   const written = value.toString();
   if (json !== written)
     return refuseJsonValue(
@@ -492,12 +577,20 @@ function readInt8(json: Json): Json {
   return json;
 }
 
-const NON_FINITE_TEXT: ReadonlySet<string> = new Set(['NaN', 'Infinity', '-Infinity']);
+const NON_FINITE_TEXT: ReadonlySet<string> = new Set([
+  'NaN',
+  'Infinity',
+  '-Infinity',
+]);
 
 function readJsonFloat(typeId: string, json: Json): number {
   if (typeof json === 'number' && Number.isFinite(json)) return json;
-  if (typeof json === 'string' && NON_FINITE_TEXT.has(json)) return Number(json);
-  return refuseJsonValue(typeId, 'a finite number or the text NaN, Infinity or -Infinity');
+  if (typeof json === 'string' && NON_FINITE_TEXT.has(json))
+    return Number(json);
+  return refuseJsonValue(
+    typeId,
+    'a finite number or the text NaN, Infinity or -Infinity',
+  );
 }
 
 const FLOAT4_MAX = 3.4028234663852886e38;
@@ -518,7 +611,8 @@ function readFloat4(json: Json): Json {
 }
 
 const DECIMAL_NUMERAL_TEXT = /^-?\d+(?:\.\d+)?$/;
-const STORED_NUMERIC_TEXT = /^(?:(?!-0(?:\.0+)?$)-?(?:0|[1-9]\d*)(?:\.\d+)?|NaN|-?Infinity)$/;
+const STORED_NUMERIC_TEXT =
+  /^(?:(?!-0(?:\.0+)?$)-?(?:0|[1-9]\d*)(?:\.\d+)?|NaN|-?Infinity)$/;
 
 function storedNumeralText(text: string): string {
   const numeral = /^([+-]?)0*(\d+)(\.\d+)?$/.exec(text);
@@ -551,7 +645,9 @@ function readNumeric(json: Json, params: Params): Json {
         : undefined;
     return refuseJsonValue(
       'pg/numeric',
-      printed === undefined ? 'a decimal string' : `"${printed}", as PostgreSQL writes this value`,
+      printed === undefined
+        ? 'a decimal string'
+        : `"${printed}", as PostgreSQL writes this value`,
     );
   }
   const precision = integerParam(params, 'precision');
@@ -567,13 +663,20 @@ function readNumeric(json: Json, params: Params): Json {
 
 function spellNumeric(json: Json, params: Params): Json {
   const precision = integerParam(params, 'precision');
-  if (precision === undefined || typeof json !== 'string' || json === 'NaN') return json;
+  if (precision === undefined || typeof json !== 'string' || json === 'NaN')
+    return json;
   const scale = integerParam(params, 'scale') ?? 0;
   const [whole = '', fraction = ''] = json.split('.');
-  return scale <= 0 ? whole : `${whole}.${fraction.slice(0, scale).padEnd(scale, '0')}`;
+  return scale <= 0
+    ? whole
+    : `${whole}.${fraction.slice(0, scale).padEnd(scale, '0')}`;
 }
 
-function fitsCharacterLength(text: string, length: number, blankPadded: boolean): boolean {
+function fitsCharacterLength(
+  text: string,
+  length: number,
+  blankPadded: boolean,
+): boolean {
   const significant = blankPadded ? withoutTrailing(text, ' ') : text;
   return significant.length <= length || [...significant].length <= length;
 }
@@ -596,7 +699,10 @@ function readCharacterVarying(json: Json, params: Params): Json {
   const length = integerParam(params, 'length');
   const text = readJsonString('pg/varchar', json);
   if (length !== undefined && !fitsCharacterLength(text, length, false))
-    return refuseJsonValue('pg/varchar', `a string of at most ${counted(length, 'character')}`);
+    return refuseJsonValue(
+      'pg/varchar',
+      `a string of at most ${counted(length, 'character')}`,
+    );
   return json;
 }
 
@@ -604,17 +710,33 @@ const BIT_STRING = /^[01]*$/;
 
 function readBit(json: Json, params: Params): Json {
   const length = integerParam(params, 'length') ?? 1;
-  const bits = readJsonMatching('pg/bit', json, BIT_STRING, 'a string of 0 and 1 digits');
+  const bits = readJsonMatching(
+    'pg/bit',
+    json,
+    BIT_STRING,
+    'a string of 0 and 1 digits',
+  );
   if (bits.length !== length)
-    return refuseJsonValue('pg/bit', `a string of exactly ${counted(length, 'bit')}`);
+    return refuseJsonValue(
+      'pg/bit',
+      `a string of exactly ${counted(length, 'bit')}`,
+    );
   return json;
 }
 
 function readBitVarying(json: Json, params: Params): Json {
   const length = integerParam(params, 'length');
-  const bits = readJsonMatching('pg/varbit', json, BIT_STRING, 'a string of 0 and 1 digits');
+  const bits = readJsonMatching(
+    'pg/varbit',
+    json,
+    BIT_STRING,
+    'a string of 0 and 1 digits',
+  );
   if (length !== undefined && bits.length > length)
-    return refuseJsonValue('pg/varbit', `a string of at most ${counted(length, 'bit')}`);
+    return refuseJsonValue(
+      'pg/varbit',
+      `a string of at most ${counted(length, 'bit')}`,
+    );
   return json;
 }
 
@@ -627,7 +749,8 @@ function readTextArray(json: Json): Json {
   return json;
 }
 
-const UUID_INPUT = /^(?:\{[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}\}|[0-9a-f]{4}(?:-?[0-9a-f]{4}){7})$/i;
+const UUID_INPUT =
+  /^(?:\{[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}\}|[0-9a-f]{4}(?:-?[0-9a-f]{4}){7})$/i;
 
 function storedUuid(text: string): string | undefined {
   if (!UUID_INPUT.test(text)) return undefined;
@@ -640,7 +763,8 @@ interface InetValue {
   readonly bits: number;
 }
 
-const isDigit = (ch: string | undefined): ch is string => ch !== undefined && /^[0-9]$/.test(ch);
+const isDigit = (ch: string | undefined): ch is string =>
+  ch !== undefined && /^[0-9]$/.test(ch);
 
 function storedInet(text: string): string | undefined {
   if (text.includes(':')) {
@@ -683,7 +807,8 @@ function readIpv4(text: string): InetValue | undefined {
     if (octets.length !== 4) return undefined;
     bits = 32;
   }
-  if (octets.length === 0 || Math.floor(bits / 8) > octets.length) return undefined;
+  if (octets.length === 0 || Math.floor(bits / 8) > octets.length)
+    return undefined;
   return { bytes: [...octets, 0, 0, 0, 0].slice(0, 4), bits };
 }
 
@@ -701,7 +826,9 @@ function readBits(text: string): number | undefined {
 
 function readIpv4Tail(
   text: string,
-): { readonly octets: readonly number[]; readonly bits: number | undefined } | undefined {
+):
+  | { readonly octets: readonly number[]; readonly bits: number | undefined }
+  | undefined {
   const octets: number[] = [];
   let octet = 0;
   let digits = 0;
@@ -812,7 +939,11 @@ function printIpv6({ bytes, bits }: InetValue): string {
   const zeroRun = longestZeroRun(groups);
   let text = '';
   for (let i = 0; i < 8; i++) {
-    if (zeroRun !== undefined && i >= zeroRun.start && i < zeroRun.start + zeroRun.length) {
+    if (
+      zeroRun !== undefined &&
+      i >= zeroRun.start &&
+      i < zeroRun.start + zeroRun.length
+    ) {
       if (i === zeroRun.start) text += ':';
       continue;
     }
@@ -827,7 +958,8 @@ function printIpv6({ bytes, bits }: InetValue): string {
     }
     text += (groups[i] ?? 0).toString(16);
   }
-  if (zeroRun !== undefined && zeroRun.start + zeroRun.length === 8) text += ':';
+  if (zeroRun !== undefined && zeroRun.start + zeroRun.length === 8)
+    text += ':';
   return bits === 128 ? text : `${text}/${bits}`;
 }
 
@@ -844,18 +976,28 @@ function longestZeroRun(
           : { ...current, length: current.length + 1 };
       continue;
     }
-    if (current !== undefined && (best === undefined || current.length > best.length))
+    if (
+      current !== undefined &&
+      (best === undefined || current.length > best.length)
+    )
       best = current;
     current = undefined;
   }
-  if (current !== undefined && (best === undefined || current.length > best.length)) best = current;
+  if (
+    current !== undefined &&
+    (best === undefined || current.length > best.length)
+  )
+    best = current;
   return best !== undefined && best.length >= 2 ? best : undefined;
 }
 
-const BASE64_TEXT = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+const BASE64_TEXT =
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 function spellBytea(json: Json): Json {
-  return typeof json === 'string' ? Buffer.from(json, 'base64').toString('base64') : json;
+  return typeof json === 'string'
+    ? Buffer.from(json, 'base64').toString('base64')
+    : json;
 }
 
 const ISO_DURATION =
@@ -884,8 +1026,11 @@ function intervalFieldsOf(match: RegExpExecArray): IntervalFields {
     part === undefined ? 0 : Number(part.slice(0, -1));
   const secondsLiteral = seconds === undefined ? '0' : seconds.slice(0, -1);
   const negative = secondsLiteral.startsWith('-');
-  const [whole = '0', fraction = ''] = secondsLiteral.replace('-', '').split('.');
-  const magnitude = BigInt(whole) * MICROS_PER_SECOND + microsFromFraction(fraction, negative);
+  const [whole = '0', fraction = ''] = secondsLiteral
+    .replace('-', '')
+    .split('.');
+  const magnitude =
+    BigInt(whole) * MICROS_PER_SECOND + microsFromFraction(fraction, negative);
   return {
     months: wholeNumber(years) * 12 + wholeNumber(months),
     days: wholeNumber(days),
@@ -902,7 +1047,9 @@ function secondsText(micros: bigint): string {
   const whole = (magnitude / MICROS_PER_SECOND) % 60n;
   const fraction = magnitude % MICROS_PER_SECOND;
   const fractionText =
-    fraction === 0n ? '' : `.${fraction.toString().padStart(6, '0').replace(/0+$/, '')}`;
+    fraction === 0n
+      ? ''
+      : `.${fraction.toString().padStart(6, '0').replace(/0+$/, '')}`;
   return `${sign}${whole}${fractionText}`;
 }
 
@@ -934,11 +1081,20 @@ const POSTGRES_INTERVAL =
 function postgresIntervalFields(text: string): IntervalFields | undefined {
   const match = POSTGRES_INTERVAL.exec(text);
   if (match === null || text === '' || text.endsWith(' ')) return undefined;
-  const [, years = '0', months = '0', days = '0', sign, hours = '0', minutes = '0', seconds = '0'] =
-    match;
+  const [
+    ,
+    years = '0',
+    months = '0',
+    days = '0',
+    sign,
+    hours = '0',
+    minutes = '0',
+    seconds = '0',
+  ] = match;
   const fraction = match[8] ?? '';
   const magnitude =
-    (BigInt(hours) * 3_600n + BigInt(minutes) * 60n + BigInt(seconds)) * MICROS_PER_SECOND +
+    (BigInt(hours) * 3_600n + BigInt(minutes) * 60n + BigInt(seconds)) *
+      MICROS_PER_SECOND +
     microsFromFraction(fraction, sign === '-');
   return {
     months: Number(years) * 12 + Number(months),
@@ -975,7 +1131,8 @@ function isoYearText(text: string): string {
   return digits.length > 4 ? `${yearText(year)}${rest}` : text;
 }
 
-type DateTimeShape = 'date' | 'time' | 'timeWithOffset' | 'dateTime' | 'instant';
+type DateTimeShape =
+  'date' | 'time' | 'timeWithOffset' | 'dateTime' | 'instant';
 
 interface DateTimeOptions {
   readonly shape: DateTimeShape;
@@ -1079,9 +1236,13 @@ function daysFromCivil({ year, month, day }: DateFields): number {
   const shifted = month <= 2 ? year - 1 : year;
   const era = Math.floor(shifted / 400);
   const yearOfEra = shifted - era * 400;
-  const dayOfYear = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
+  const dayOfYear =
+    Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) + day - 1;
   const dayOfEra =
-    yearOfEra * 365 + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100) + dayOfYear;
+    yearOfEra * 365 +
+    Math.floor(yearOfEra / 4) -
+    Math.floor(yearOfEra / 100) +
+    dayOfYear;
   return era * 146_097 + dayOfEra - 719_468;
 }
 
@@ -1097,7 +1258,8 @@ function civilFromDays(days: number): DateFields {
       365,
   );
   const dayOfYear =
-    dayOfEra - (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+    dayOfEra -
+    (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
   const monthIndex = Math.floor((5 * dayOfYear + 2) / 153);
   const day = dayOfYear - Math.floor((153 * monthIndex + 2) / 5) + 1;
   const month = monthIndex < 10 ? monthIndex + 3 : monthIndex - 9;
@@ -1147,8 +1309,14 @@ function readWritten(text: string): WrittenDateTime | undefined {
   if (timeFollows) {
     const timeMatch = TIME_PREFIX.exec(rest);
     if (timeMatch === null) return undefined;
-    const [whole, hour = '', minute = '', second = '00', fraction = ''] = timeMatch;
-    time = { hour: Number(hour), minute: Number(minute), second: Number(second), fraction };
+    const [whole, hour = '', minute = '', second = '00', fraction = ''] =
+      timeMatch;
+    time = {
+      hour: Number(hour),
+      minute: Number(minute),
+      second: Number(second),
+      fraction,
+    };
     fractionDigits = fraction.length;
     rest = rest.slice(whole.length);
   }
@@ -1160,7 +1328,8 @@ function readWritten(text: string): WrittenDateTime | undefined {
     if (offset === null) return undefined;
     const [, sign, hours = '', minutes = '00', seconds = '00'] = offset;
     if (Number(minutes) > 59 || Number(seconds) > 59) return undefined;
-    const magnitude = Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+    const magnitude =
+      Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
     offsetSeconds = sign === '-' ? -magnitude : magnitude;
   }
   return { date, time, offsetSeconds, fractionDigits };
@@ -1174,7 +1343,10 @@ interface NormalizedDateTime {
   readonly offsetSeconds: number;
 }
 
-function normalized(written: WrittenDateTime, shape: DateTimeShape): NormalizedDateTime {
+function normalized(
+  written: WrittenDateTime,
+  shape: DateTimeShape,
+): NormalizedDateTime {
   const clock = written.time ?? MIDNIGHT;
   const offsetSeconds = written.offsetSeconds ?? 0;
   if (written.date === undefined || shape !== 'instant')
@@ -1232,7 +1404,11 @@ function boundPosition(text: string, shape: DateTimeShape): Position {
   return position(normalized(written, shape));
 }
 
-function dateTimeStoredText(text: string, options: DateTimeOptions, written: string): string {
+function dateTimeStoredText(
+  text: string,
+  options: DateTimeOptions,
+  written: string,
+): string {
   const shape = SHAPES[options.shape];
   const id = options.typeId;
   const parts = readWritten(text);
@@ -1281,7 +1457,10 @@ function dateTimeStoredText(text: string, options: DateTimeOptions, written: str
     throw new CastRefused(
       `"${written}" is not a date that exists. Write a real date, as in "${shape.example}".`,
     );
-  if (time !== undefined && (time.hour > 23 || time.minute > 59 || time.second > 59))
+  if (
+    time !== undefined &&
+    (time.hour > 23 || time.minute > 59 || time.second > 59)
+  )
     throw new CastRefused(
       `"${written}" is not a time of day that exists: hours run from 00 to 23, and minutes and seconds from 00 to 59. Write one, as in "${shape.example}".`,
     );
@@ -1345,9 +1524,14 @@ function storedTextType(
     read: (json, params) => {
       if (typeof json !== 'string') return refuseJsonValue(typeId, description);
       const form = storedForm(storedText, json);
-      if ('reason' in form) return refuseJsonValue(typeId, `${description}: ${form.reason}`);
-      const precision = integerParam(params, 'precision') ?? MAX_FRACTION_DIGITS;
-      if (withoutTrailing(fraction.exec(form.stored)?.[1] ?? '', '0').length > precision)
+      if ('reason' in form)
+        return refuseJsonValue(typeId, `${description}: ${form.reason}`);
+      const precision =
+        integerParam(params, 'precision') ?? MAX_FRACTION_DIGITS;
+      if (
+        withoutTrailing(fraction.exec(form.stored)?.[1] ?? '', '0').length >
+        precision
+      )
         return refuseJsonValue(
           typeId,
           `a value with at most ${counted(precision, 'fraction digit')} of a second, which precision ${precision} holds without rounding`,
@@ -1368,7 +1552,10 @@ const optionalInteger =
   (min: number, max: number): ParamRule =>
   (value) =>
     value === undefined ||
-    (typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max);
+    (typeof value === 'number' &&
+      Number.isInteger(value) &&
+      value >= min &&
+      value <= max);
 
 interface PostgresDataType {
   readonly params?: Readonly<Record<string, ParamRule>>;
@@ -1392,7 +1579,10 @@ const anyJson: PostgresDataType['read'] = (json) => json;
 const requiredInteger =
   (min: number, max: number): ParamRule =>
   (value) =>
-    typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= min &&
+    value <= max;
 
 const HEX_TEXT = /^(?:[0-9A-Fa-f]{2})*$/;
 const EWKB_FLAG_Z = 0x80000000;
@@ -1434,14 +1624,20 @@ function readEwkb(hex: string): EwkbGeometry {
     buffer.writeUInt32LE(value >>> 0);
     out.push(...buffer);
   };
-  const header = (top: boolean): { type: number; little: boolean; srid: number | undefined } => {
+  const header = (
+    top: boolean,
+  ): { type: number; little: boolean; srid: number | undefined } => {
     const order = view.getUint8(take(1));
     if (order !== 0 && order !== 1) throw new NotEwkb();
     const little = order === 1;
     const code = view.getUint32(take(4), little) >>> 0;
-    if ((code & EWKB_FLAG_Z) !== 0 || (code & EWKB_FLAG_M) !== 0) throw new NotEwkb();
+    if ((code & EWKB_FLAG_Z) !== 0 || (code & EWKB_FLAG_M) !== 0)
+      throw new NotEwkb();
     const type = code & EWKB_TYPE_MASK;
-    const srid = (code & EWKB_FLAG_SRID) !== 0 ? view.getUint32(take(4), little) >>> 0 : undefined;
+    const srid =
+      (code & EWKB_FLAG_SRID) !== 0
+        ? view.getUint32(take(4), little) >>> 0
+        : undefined;
     out.push(1);
     writeUint32(top && srid !== undefined ? type | EWKB_FLAG_SRID : type);
     if (top && srid !== undefined) writeUint32(srid);
@@ -1465,7 +1661,8 @@ function readEwkb(hex: string): EwkbGeometry {
     if (type === EWKB_POINT) positions(1, little);
     else if (type === EWKB_LINESTRING) positions(count(little), little);
     else if (type === EWKB_POLYGON)
-      for (let ring = count(little); ring > 0; ring--) positions(count(little), little);
+      for (let ring = count(little); ring > 0; ring--)
+        positions(count(little), little);
     else throw new NotEwkb();
   };
   const top = header(true);
@@ -1480,7 +1677,9 @@ function readEwkb(hex: string): EwkbGeometry {
   if (offset !== view.byteLength) throw new NotEwkb();
   return {
     srid: top.srid,
-    printed: finite ? Buffer.from(out).toString('hex').toUpperCase() : undefined,
+    printed: finite
+      ? Buffer.from(out).toString('hex').toUpperCase()
+      : undefined,
   };
 }
 
@@ -1501,7 +1700,9 @@ function readGeometry(json: Json, params: Params): Json {
   if (geometry === undefined || (srid !== undefined && geometry.srid !== srid))
     return refuseJsonValue(
       'postgis/geometry',
-      srid !== undefined ? `a HEXEWKB string of a geometry with SRID ${srid}` : 'a HEXEWKB string',
+      srid !== undefined
+        ? `a HEXEWKB string of a geometry with SRID ${srid}`
+        : 'a HEXEWKB string',
     );
   return json;
 }
@@ -1543,9 +1744,12 @@ function readVector(json: Json, params: Params): Json {
         `an array of numbers real holds exactly; element ${index + 1}, ${element}, ${why}`,
       );
     if (!Number.isFinite(Math.fround(element)))
-      return refuse('is outside the range real holds, which PostgreSQL refuses');
+      return refuse(
+        'is outside the range real holds, which PostgreSQL refuses',
+      );
     const stored = realText(element);
-    if (Number(stored) !== element) return refuse(`would be stored as ${stored}`);
+    if (Number(stored) !== element)
+      return refuse(`would be stored as ${stored}`);
   }
   return json;
 }
@@ -1559,22 +1763,38 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
   [
     'pg/enum',
     {
-      params: { typeName: (value) => typeof value === 'string' && value.length > 0 },
+      params: {
+        typeName: (value) => typeof value === 'string' && value.length > 0,
+      },
       read: readString('pg/enum'),
     },
   ],
-  ['pg/int2', { read: (json) => readJsonInteger('pg/int2', json, -32768, 32767) }],
+  [
+    'pg/int2',
+    { read: (json) => readJsonInteger('pg/int2', json, -32768, 32767) },
+  ],
   [
     'pg/bool',
     {
-      read: (json) => (typeof json === 'boolean' ? json : refuseJsonValue('pg/bool', 'a boolean')),
+      read: (json) =>
+        typeof json === 'boolean'
+          ? json
+          : refuseJsonValue('pg/bool', 'a boolean'),
     },
   ],
   ['pg/json', { read: anyJson }],
   ['pg/tsquery', { read: readString('pg/tsquery') }],
-  ['pg/int4', { read: (json) => readJsonInteger('pg/int4', json, -(2 ** 31), 2 ** 31 - 1) }],
+  [
+    'pg/int4',
+    {
+      read: (json) => readJsonInteger('pg/int4', json, -(2 ** 31), 2 ** 31 - 1),
+    },
+  ],
   ['pg/int8', { read: readInt8 }],
-  ['pg/numeric', { params: NUMERIC_PARAMS, read: readNumeric, spell: spellNumeric }],
+  [
+    'pg/numeric',
+    { params: NUMERIC_PARAMS, read: readNumeric, spell: spellNumeric },
+  ],
   ['pg/float4', { read: readFloat4 }],
   [
     'pg/float8',
@@ -1586,8 +1806,18 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
     },
   ],
   ['pg/jsonb', { read: anyJson }],
-  ['pg/char', { params: CHARACTER_LENGTH_PARAMS, read: readCharacter, spell: spellCharacter }],
-  ['pg/varchar', { params: CHARACTER_LENGTH_PARAMS, read: readCharacterVarying }],
+  [
+    'pg/char',
+    {
+      params: CHARACTER_LENGTH_PARAMS,
+      read: readCharacter,
+      spell: spellCharacter,
+    },
+  ],
+  [
+    'pg/varchar',
+    { params: CHARACTER_LENGTH_PARAMS, read: readCharacterVarying },
+  ],
   [
     'pg/uuid',
     {
@@ -1598,7 +1828,8 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
               'pg/uuid',
               'a UUID in a spelling PostgreSQL reads: 32 hexadecimal digits in either case, with or without a hyphen after any group of four, optionally in braces',
             ),
-      spell: (json) => (typeof json === 'string' ? (storedUuid(json) ?? json) : json),
+      spell: (json) =>
+        typeof json === 'string' ? (storedUuid(json) ?? json) : json,
     },
   ],
   [
@@ -1611,7 +1842,8 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
               'pg/inet',
               'an IP address or network in a spelling PostgreSQL reads, as in 10.0.0.1 or 2001:db8::/32',
             ),
-      spell: (json) => (typeof json === 'string' ? (storedInet(json) ?? json) : json),
+      spell: (json) =>
+        typeof json === 'string' ? (storedInet(json) ?? json) : json,
     },
   ],
   ['pg/bit', { params: BIT_LENGTH_PARAMS, read: readBit }],
@@ -1646,7 +1878,8 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
   [
     'pg/bytea',
     {
-      read: (json) => readJsonMatching('pg/bytea', json, BASE64_TEXT, 'a base64 string'),
+      read: (json) =>
+        readJsonMatching('pg/bytea', json, BASE64_TEXT, 'a base64 string'),
       spell: spellBytea,
     },
   ],
@@ -1688,7 +1921,10 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
           {
             shape: 'dateTime',
             typeId: 'pg/timestamp',
-            range: { earliest: '-004713-11-24T00:00:00', latest: '+275760-09-13T23:59:59.999999' },
+            range: {
+              earliest: '-004713-11-24T00:00:00',
+              latest: '+275760-09-13T23:59:59.999999',
+            },
           },
           true,
         ),
@@ -1707,7 +1943,10 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
           {
             shape: 'instant',
             typeId: 'pg/timestamptz',
-            range: { earliest: '-004713-11-24T00:00:00Z', latest: '+275760-09-13T00:00:00Z' },
+            range: {
+              earliest: '-004713-11-24T00:00:00Z',
+              latest: '+275760-09-13T00:00:00Z',
+            },
           },
           true,
         ),
@@ -1724,26 +1963,41 @@ const POSTGRES_DATA_TYPES: ReadonlyMap<string, PostgresDataType> = new Map<
       spell: spellGeometry,
     },
   ],
-  ['pgvector/vector', { params: { length: requiredInteger(1, 16000) }, read: readVector }],
+  [
+    'pgvector/vector',
+    { params: { length: requiredInteger(1, 16000) }, read: readVector },
+  ],
 ]);
 
-function resolvedTypeParams(column: JsonRecord, namedTypes: Json | undefined): Json | undefined {
+function resolvedTypeParams(
+  column: JsonRecord,
+  namedTypes: Json | undefined,
+): Json | undefined {
   const typeRef = column['typeRef'];
   const named =
-    typeof typeRef === 'string' && isRecord(namedTypes) ? namedTypes[typeRef] : undefined;
-  const typeParams = column['typeParams'] ?? (isRecord(named) ? named['typeParams'] : undefined);
-  return isRecord(typeParams) && Object.keys(typeParams).length > 0 ? typeParams : undefined;
+    typeof typeRef === 'string' && isRecord(namedTypes)
+      ? namedTypes[typeRef]
+      : undefined;
+  const typeParams =
+    column['typeParams'] ?? (isRecord(named) ? named['typeParams'] : undefined);
+  return isRecord(typeParams) && Object.keys(typeParams).length > 0
+    ? typeParams
+    : undefined;
 }
 
 /** The parameters of the column that its data type declares, or undefined when the type refuses them. */
-function declaredParams(type: PostgresDataType, typeParams: Json | undefined): Params | undefined {
+function declaredParams(
+  type: PostgresDataType,
+  typeParams: Json | undefined,
+): Params | undefined {
   const params: Record<string, Json> = {};
   for (const [name, accepts] of Object.entries(type.params ?? {})) {
     const value = isRecord(typeParams) ? typeParams[name] : undefined;
     if (!accepts(value)) return undefined;
     if (value !== undefined) params[name] = value;
   }
-  if (params['scale'] !== undefined && params['precision'] === undefined) return undefined;
+  if (params['scale'] !== undefined && params['precision'] === undefined)
+    return undefined;
   return params;
 }
 
@@ -1755,7 +2009,10 @@ interface ColumnType {
 }
 
 /** The column's data type and parameters, or undefined when this release does not register the type or refuses the parameters, and so does not read the default. */
-function columnType(column: JsonRecord, namedTypes: Json | undefined): ColumnType | undefined {
+function columnType(
+  column: JsonRecord,
+  namedTypes: Json | undefined,
+): ColumnType | undefined {
   const id = column['dataType'];
   const type = typeof id === 'string' ? POSTGRES_DATA_TYPES.get(id) : undefined;
   if (typeof id !== 'string' || type === undefined) return undefined;
@@ -1766,13 +2023,17 @@ function columnType(column: JsonRecord, namedTypes: Json | undefined): ColumnTyp
 }
 
 /** A literal default value in the contract form this release stores. */
-function contractFormOfDefault(value: Json, { type, params }: ColumnType): DefaultForm {
+function contractFormOfDefault(
+  value: Json,
+  { type, params }: ColumnType,
+): DefaultForm {
   let stored: Json;
   try {
     const read = type.read(value, params);
     stored = type.spell === undefined ? read : type.spell(read, params);
   } catch (error) {
-    if (error instanceof NotAValue) return { kind: 'notAValue', reason: error.message };
+    if (error instanceof NotAValue)
+      return { kind: 'notAValue', reason: error.message };
     throw error;
   }
   return canonicalizeJson(stored) === canonicalizeJson(value)
@@ -1795,7 +2056,8 @@ function storedDefault(value: Json, columnType: ColumnType): StoredDefault {
   const values = columnType.list && Array.isArray(value) ? value : [value];
   const stored: Json[] = [];
   for (const element of values) {
-    const form = element === null ? undefined : contractFormOfDefault(element, columnType);
+    const form =
+      element === null ? undefined : contractFormOfDefault(element, columnType);
     if (form?.kind === 'notAValue')
       return {
         kind: 'refused',
@@ -1803,7 +2065,10 @@ function storedDefault(value: Json, columnType: ColumnType): StoredDefault {
       };
     stored.push(form?.kind === 'rewritten' ? form.value : element);
   }
-  return { kind: 'stored', value: columnType.list ? stored : (stored[0] ?? null) };
+  return {
+    kind: 'stored',
+    value: columnType.list ? stored : (stored[0] ?? null),
+  };
 }
 
 /** The scalar values that changed between two defaults, pairing list elements by position, for the literal types of `contract.d.ts`. */
@@ -1825,7 +2090,11 @@ function defaultRewrites(from: Json, to: Json): DefaultRewrite[] {
 }
 
 /** How `--default` names a column: `<namespace>.<table>.<column>`. */
-function defaultKey(namespaceId: string, tableName: string, columnName: string): string {
+function defaultKey(
+  namespaceId: string,
+  tableName: string,
+  columnName: string,
+): string {
   return `${namespaceId}.${tableName}.${columnName}`;
 }
 
@@ -1843,12 +2112,17 @@ function columnsOf(contract: JsonRecord): ColumnEntry[] {
     ([namespaceId, namespace]) => {
       const entries = isRecord(namespace) ? namespace['entries'] : undefined;
       const tables = isRecord(entries) ? entries['table'] : undefined;
-      return Object.entries(isRecord(tables) ? tables : {}).flatMap(([tableName, table]) => {
-        const columns = isRecord(table) ? table['columns'] : undefined;
-        return Object.entries(isRecord(columns) ? columns : {}).flatMap(([columnName, column]) =>
-          isRecord(column) ? [{ namespaceId, tableName, columnName, column }] : [],
-        );
-      });
+      return Object.entries(isRecord(tables) ? tables : {}).flatMap(
+        ([tableName, table]) => {
+          const columns = isRecord(table) ? table['columns'] : undefined;
+          return Object.entries(isRecord(columns) ? columns : {}).flatMap(
+            ([columnName, column]) =>
+              isRecord(column)
+                ? [{ namespaceId, tableName, columnName, column }]
+                : [],
+          );
+        },
+      );
     },
   );
 }
@@ -1866,9 +2140,12 @@ function rewriteDefaults(
   const notValues: string[] = [];
   const storage = copy['storage'];
   const namedTypes = isRecord(storage) ? storage['types'] : undefined;
-  for (const { namespaceId, tableName, columnName, column } of columnsOf(copy)) {
+  for (const { namespaceId, tableName, columnName, column } of columnsOf(
+    copy,
+  )) {
     const columnDefault = column['default'];
-    if (!isRecord(columnDefault) || columnDefault['kind'] !== 'literal') continue;
+    if (!isRecord(columnDefault) || columnDefault['kind'] !== 'literal')
+      continue;
     const original = columnDefault['value'];
     const type = columnType(column, namedTypes);
     if (original === undefined || type === undefined) continue;
@@ -1906,25 +2183,41 @@ function allowNullElements(holder: JsonRecord): void {
 }
 
 /** Mutates `copy`: the domain fields that map a column whose element check was waived. */
-function fieldsMappingColumns(copy: JsonRecord, columns: ReadonlySet<string>): Set<string> {
+function fieldsMappingColumns(
+  copy: JsonRecord,
+  columns: ReadonlySet<string>,
+): Set<string> {
   const fields = new Set<string>();
   const domain = copy['domain'];
   const namespaces = isRecord(domain) ? domain['namespaces'] : undefined;
-  for (const [namespaceId, namespace] of isRecord(namespaces) ? Object.entries(namespaces) : []) {
+  for (const [namespaceId, namespace] of isRecord(namespaces)
+    ? Object.entries(namespaces)
+    : []) {
     const models = isRecord(namespace) ? namespace['models'] : undefined;
-    for (const [modelName, model] of isRecord(models) ? Object.entries(models) : []) {
+    for (const [modelName, model] of isRecord(models)
+      ? Object.entries(models)
+      : []) {
       if (!isRecord(model)) continue;
       const storage = model['storage'];
       const modelFields = model['fields'];
       if (!isRecord(storage) || !isRecord(modelFields)) continue;
       const table = storage['table'];
       const tableNamespace =
-        typeof storage['namespaceId'] === 'string' ? storage['namespaceId'] : namespaceId;
+        typeof storage['namespaceId'] === 'string'
+          ? storage['namespaceId']
+          : namespaceId;
       const mapped = storage['fields'];
-      for (const [fieldName, mapping] of isRecord(mapped) ? Object.entries(mapped) : []) {
+      for (const [fieldName, mapping] of isRecord(mapped)
+        ? Object.entries(mapped)
+        : []) {
         const column = isRecord(mapping) ? mapping['column'] : undefined;
         const field = modelFields[fieldName];
-        if (typeof table !== 'string' || typeof column !== 'string' || !isRecord(field)) continue;
+        if (
+          typeof table !== 'string' ||
+          typeof column !== 'string' ||
+          !isRecord(field)
+        )
+          continue;
         if (!columns.has(listKey(tableNamespace, table, column))) continue;
         allowNullElements(field);
         fields.add(listKey(namespaceId, modelName, fieldName));
@@ -1954,10 +2247,14 @@ function rewriteContract(
   const columns = new Set<string>();
   const storage = copy['storage'];
   const namespaces = isRecord(storage) ? storage['namespaces'] : undefined;
-  for (const [namespaceId, namespace] of isRecord(namespaces) ? Object.entries(namespaces) : []) {
+  for (const [namespaceId, namespace] of isRecord(namespaces)
+    ? Object.entries(namespaces)
+    : []) {
     const entries = isRecord(namespace) ? namespace['entries'] : undefined;
     const tables = isRecord(entries) ? entries['table'] : undefined;
-    for (const [tableName, table] of isRecord(tables) ? Object.entries(tables) : []) {
+    for (const [tableName, table] of isRecord(tables)
+      ? Object.entries(tables)
+      : []) {
       const tableColumns = isRecord(table) ? table['columns'] : undefined;
       for (const [columnName, column] of isRecord(tableColumns)
         ? Object.entries(tableColumns)
@@ -1966,7 +2263,11 @@ function rewriteContract(
         const kinds = column[REMOVED_KEY];
         delete column[REMOVED_KEY];
         changed = true;
-        if (Array.isArray(kinds) && kinds.includes(ELEMENT_KIND) && isRecord(column['many'])) {
+        if (
+          Array.isArray(kinds) &&
+          kinds.includes(ELEMENT_KIND) &&
+          isRecord(column['many'])
+        ) {
           allowNullElements(column);
           columns.add(listKey(namespaceId, tableName, columnName));
         }
@@ -1989,12 +2290,17 @@ function rewriteContract(
 
 function withStorageHash(contract: JsonRecord, hash: string): JsonRecord {
   const storage = contract['storage'];
-  if (!isRecord(storage) || typeof storage['storageHash'] !== 'string') return contract;
+  if (!isRecord(storage) || typeof storage['storageHash'] !== 'string')
+    return contract;
   return { ...contract, storage: { ...storage, storageHash: hash } };
 }
 
 /** The contract written the way the file held it: a snapshot's canonical line, or indented JSON. */
-function writtenForm(contract: JsonRecord, original: JsonRecord, text: string): string {
+function writtenForm(
+  contract: JsonRecord,
+  original: JsonRecord,
+  text: string,
+): string {
   const newline = text.endsWith('\n') ? '\n' : '';
   if (text === `${canonicalizeJson(original)}${newline}`)
     return `${canonicalizeJson(contract)}${newline}`;
@@ -2028,7 +2334,10 @@ function scanBlocks(text: string): Block[] {
       const key =
         /(?:readonly\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*|'[^']*'|"[^"]*")\s*\??\s*:\s*$/u.exec(
           before,
-        ) ?? /\b(?:type|namespace)\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*=?\s*$/u.exec(before);
+        ) ??
+        /\b(?:type|namespace)\s+([\p{ID_Start}_$][\p{ID_Continue}$]*)\s*=?\s*$/u.exec(
+          before,
+        );
       const block: Block = {
         start: index,
         end: text.length,
@@ -2045,7 +2354,10 @@ function scanBlocks(text: string): Block[] {
   return blocks;
 }
 
-function innermostBlock(blocks: readonly Block[], position: number): Block | undefined {
+function innermostBlock(
+  blocks: readonly Block[],
+  position: number,
+): Block | undefined {
   let found: Block | undefined;
   for (const block of blocks)
     if (
@@ -2061,8 +2373,10 @@ function innermostBlock(blocks: readonly Block[], position: number): Block | und
 function columnBlockKey(block: Block): string | undefined {
   const table = block.parent?.parent;
   const namespace = table?.parent?.parent?.parent;
-  if (block.parent?.label !== 'columns' || table?.parent?.label !== 'table') return undefined;
-  if (table.parent.parent?.label !== 'entries' || namespace === undefined) return undefined;
+  if (block.parent?.label !== 'columns' || table?.parent?.label !== 'table')
+    return undefined;
+  if (table.parent.parent?.label !== 'entries' || namespace === undefined)
+    return undefined;
   return listKey(namespace.label, table.label, block.label);
 }
 
@@ -2070,13 +2384,17 @@ function columnBlockKey(block: Block): string | undefined {
 function fieldBlockKey(block: Block): string | undefined {
   const model = block.parent?.parent;
   const namespace = model?.parent?.parent;
-  if (block.parent?.label !== 'fields' || model?.parent?.label !== 'models') return undefined;
+  if (block.parent?.label !== 'fields' || model?.parent?.label !== 'models')
+    return undefined;
   if (namespace === undefined) return undefined;
   return listKey(namespace.label, model.label, block.label);
 }
 
 const FIELD_TYPE_MAPS = new Set(['FieldOutputTypes', 'FieldInputTypes']);
-const COLUMN_TYPE_MAPS = new Set(['StorageColumnTypes', 'StorageColumnInputTypes']);
+const COLUMN_TYPE_MAPS = new Set([
+  'StorageColumnTypes',
+  'StorageColumnInputTypes',
+]);
 
 /** Whether a row type member names a waived list: in the field and column type maps, keyed namespace, model or table, member; or in a `Models` type alias, `<namespace>_<Model>` or `<Model>`. */
 function isWaivedRowMember(
@@ -2092,11 +2410,13 @@ function isWaivedRowMember(
     if (FIELD_TYPE_MAPS.has(map.label)) return fields.has(key);
     if (COLUMN_TYPE_MAPS.has(map.label)) return columns.has(key);
   }
-  if (namespace?.label !== 'Models' || namespace.parent !== undefined) return false;
+  if (namespace?.label !== 'Models' || namespace.parent !== undefined)
+    return false;
   return [...fields].some((key) => {
     const [fieldNamespace, model, field] = key.split('\u0000');
     return (
-      field === member && (block.label === model || block.label === `${fieldNamespace}_${model}`)
+      field === member &&
+      (block.label === model || block.label === `${fieldNamespace}_${model}`)
     );
   });
 }
@@ -2112,7 +2432,8 @@ function typeArgumentEnd(text: string, start: number): number {
       else if (char === quote) quote = undefined;
     } else if (char === "'" || char === '"' || char === '`') quote = char;
     else if (char === '<') depth++;
-    else if (char === '>' && text[index - 1] !== '=' && --depth === 0) return index;
+    else if (char === '>' && text[index - 1] !== '=' && --depth === 0)
+      return index;
   }
   return -1;
 }
@@ -2124,17 +2445,23 @@ function quoted(text: string, quote: string): string {
 const NUMBER_TOKEN = /(?<![\w.$'"])-?\d+(?:\.\d+)?(?:e[+-]?\d+)?(?![\w.$'"])/gi;
 
 /** A default's literal type with each rewritten value replaced: a string in either quote, a number as its own token. */
-function withRewrittenLiterals(literal: string, rewrites: readonly DefaultRewrite[]): string {
+function withRewrittenLiterals(
+  literal: string,
+  rewrites: readonly DefaultRewrite[],
+): string {
   let result = literal;
   const numbers = new Map<number, number>();
   for (const { from, to } of rewrites) {
-    if (typeof from === 'number' && typeof to === 'number') numbers.set(from, to);
+    if (typeof from === 'number' && typeof to === 'number')
+      numbers.set(from, to);
     if (typeof from === 'string' && typeof to === 'string')
       for (const quote of ["'", '"'])
         result = result.replaceAll(quoted(from, quote), quoted(to, quote));
   }
   if (numbers.size === 0) return result;
-  return result.replace(NUMBER_TOKEN, (token) => String(numbers.get(Number(token)) ?? token));
+  return result.replace(NUMBER_TOKEN, (token) =>
+    String(numbers.get(Number(token)) ?? token),
+  );
 }
 
 function rewriteDts(
@@ -2157,17 +2484,29 @@ function rewriteDts(
       text.slice(match.index + match[0].length, end),
     );
     const start = match.index + match[0].length + (codecEnd?.[0].length ?? 0);
-    edits.push({ start, end, text: withRewrittenLiterals(text.slice(start, end), rewrites) });
+    edits.push({
+      start,
+      end,
+      text: withRewrittenLiterals(text.slice(start, end), rewrites),
+    });
   }
   const rowMember =
     /(?:readonly\s+)?([\p{ID_Start}_$][\p{ID_Continue}$]*|'[^']*'|"[^"]*")\s*\??\s*:\s*ReadonlyArray</gu;
   for (const match of text.matchAll(rowMember)) {
     const block = innermostBlock(blocks, match.index);
     const member = match[1]?.replace(/^['"]|['"]$/g, '') ?? '';
-    if (block === undefined || !isWaivedRowMember(block, member, columns, fields)) continue;
+    if (
+      block === undefined ||
+      !isWaivedRowMember(block, member, columns, fields)
+    )
+      continue;
     const elementStart = match.index + match[0].length;
     const elementEnd = typeArgumentEnd(text, elementStart);
-    if (elementEnd === -1 || /\|\s*null\s*$/.test(text.slice(elementStart, elementEnd))) continue;
+    if (
+      elementEnd === -1 ||
+      /\|\s*null\s*$/.test(text.slice(elementStart, elementEnd))
+    )
+      continue;
     edits.push({ start: elementEnd, end: elementEnd, text: ' | null' });
   }
   for (const match of text.matchAll(/readonly elementNullable:\s*false/g)) {
@@ -2193,7 +2532,10 @@ function rewriteDts(
   return replaceHashTokens(result, hashes);
 }
 
-function replaceHashTokens(text: string, hashes: ReadonlyMap<string, string>): string {
+function replaceHashTokens(
+  text: string,
+  hashes: ReadonlyMap<string, string>,
+): string {
   return text.replace(
     /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g,
     (hash: string) => hashes.get(hash) ?? hash,
@@ -2218,10 +2560,17 @@ function summary(
   directories: number,
   hashes: ReadonlyMap<string, string>,
 ): readonly string[] {
-  if (contractsFound === 0) return [`No SQL contract was found under ${root}; nothing changed.`];
+  if (contractsFound === 0)
+    return [`No SQL contract was found under ${root}; nothing changed.`];
   if (files === 0 && directories === 0)
-    return ['No contract stores a noCheck key or a default in another form; nothing changed.'];
-  const renamed = count(directories, 'snapshot directory', 'snapshot directories');
+    return [
+      'No contract stores a noCheck key or a default in another form; nothing changed.',
+    ];
+  const renamed = count(
+    directories,
+    'snapshot directory',
+    'snapshot directories',
+  );
   const changes = `Rewrote ${count(files, 'file', 'files')} and renamed ${renamed}.`;
   if (hashes.size === 0) return [changes];
   return [
@@ -2250,7 +2599,9 @@ function parseArgs(args: readonly string[]): Args {
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? '';
     const given = arg === '--default' ? args[++index] : undefined;
-    const option = arg.startsWith('--default=') ? arg.slice('--default='.length) : given;
+    const option = arg.startsWith('--default=')
+      ? arg.slice('--default='.length)
+      : given;
     if (option === undefined && !arg.startsWith('-')) {
       positional.push(arg);
       continue;
@@ -2260,17 +2611,22 @@ function parseArgs(args: readonly string[]): Args {
       continue;
     }
     const separator = option?.indexOf('=') ?? -1;
-    const value = option === undefined ? undefined : parseJson(option.slice(separator + 1));
+    const value =
+      option === undefined ? undefined : parseJson(option.slice(separator + 1));
     if (option === undefined || separator < 1 || value === undefined) {
       const shown = option === undefined ? '--default' : `--default ${option}`;
-      errors.push(`${shown}: expected <namespace>.<table>.<column>=<JSON value>`);
+      errors.push(
+        `${shown}: expected <namespace>.<table>.<column>=<JSON value>`,
+      );
       continue;
     }
     replacements.set(option.slice(0, separator), value);
   }
-  if (positional.length > 1) errors.push(`expected one project root, got ${positional.length}`);
+  if (positional.length > 1)
+    errors.push(`expected one project root, got ${positional.length}`);
   const root = resolve(positional[0] ?? process.cwd());
-  if (errors.length === 0 && !isDirectory(root)) errors.push(`${root}: not a directory`);
+  if (errors.length === 0 && !isDirectory(root))
+    errors.push(`${root}: not a directory`);
   if (errors.length > 0) errors.push(USAGE);
   return { root, replacements, errors };
 }
@@ -2280,7 +2636,8 @@ function main({ root, replacements, errors }: Args): number {
     process.stderr.write(`${errors.join('\n')}\n`);
     return 1;
   }
-  const display = (path: string): string => relative(root, path).split(sep).join('/');
+  const display = (path: string): string =>
+    relative(root, path).split(sep).join('/');
   const files = listFiles(root);
   const plans: ContractPlan[] = [];
   const stops: string[] = [];
@@ -2292,7 +2649,8 @@ function main({ root, replacements, errors }: Args): number {
     const contract = parseJson(text);
     if (
       contract === undefined &&
-      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) || files.refs.includes(path))
+      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) ||
+        files.refs.includes(path))
     ) {
       stops.push(`${display(path)}: not valid JSON`);
       continue;
@@ -2306,13 +2664,21 @@ function main({ root, replacements, errors }: Args): number {
       continue;
     contractsFound++;
     const rewrite = rewriteContract(contract, replacements, used);
-    for (const problem of rewrite.notValues) stops.push(`${display(path)}: ${problem}`);
+    for (const problem of rewrite.notValues)
+      stops.push(`${display(path)}: ${problem}`);
     if (!rewrite.changed || rewrite.notValues.length > 0) continue;
     const snapshot = isSnapshotContract(path);
     const stored = contract['storage']['storageHash'];
-    const oldHash = snapshot ? basename(dirname(path)) : typeof stored === 'string' ? stored : '';
+    const oldHash = snapshot
+      ? basename(dirname(path))
+      : typeof stored === 'string'
+        ? stored
+        : '';
     const computed = computeStorageHash(contract);
-    if (computed !== oldHash || (typeof stored === 'string' && stored !== oldHash)) {
+    if (
+      computed !== oldHash ||
+      (typeof stored === 'string' && stored !== oldHash)
+    ) {
       stops.push(
         `${display(path)}: the stored storage hash ${oldHash} does not match the contract's content, which hashes to ${computed}; restore the file from version control, or re-emit it, and run the script again`,
       );
@@ -2324,7 +2690,11 @@ function main({ root, replacements, errors }: Args): number {
       snapshot,
       oldHash,
       newHash,
-      content: writtenForm(withStorageHash(rewrite.contract, newHash), contract, text),
+      content: writtenForm(
+        withStorageHash(rewrite.contract, newHash),
+        contract,
+        text,
+      ),
       columns: rewrite.columns,
       fields: rewrite.fields,
       defaults: rewrite.defaults,
@@ -2338,7 +2708,9 @@ function main({ root, replacements, errors }: Args): number {
       );
 
   const hashes = new Map<string, string>();
-  for (const plan of [...plans].sort((a, b) => Number(b.snapshot) - Number(a.snapshot)))
+  for (const plan of [...plans].sort(
+    (a, b) => Number(b.snapshot) - Number(a.snapshot),
+  ))
     if (plan.oldHash !== plan.newHash && !hashes.has(plan.oldHash))
       hashes.set(plan.oldHash, plan.newHash);
 
@@ -2382,7 +2754,9 @@ function main({ root, replacements, errors }: Args): number {
     if (dts !== undefined) content.set('contract.d.ts', dts);
     const planned = newDirectories.get(newDir);
     if (planned !== undefined && !sameFiles(planned, content)) {
-      stops.push(`${display(newDir)}: snapshot directory already exists with different content`);
+      stops.push(
+        `${display(newDir)}: snapshot directory already exists with different content`,
+      );
       continue;
     }
     newDirectories.set(newDir, content);
@@ -2391,7 +2765,10 @@ function main({ root, replacements, errors }: Args): number {
   for (const [dir, content] of newDirectories) {
     if (sourceDirectories.has(dir) || !existsSync(dir)) continue;
     if (sameFiles(readDirectory(dir), content)) newDirectories.delete(dir);
-    else stops.push(`${display(dir)}: snapshot directory already exists with different content`);
+    else
+      stops.push(
+        `${display(dir)}: snapshot directory already exists with different content`,
+      );
   }
 
   for (const path of files.migrationJson) {
@@ -2400,11 +2777,14 @@ function main({ root, replacements, errors }: Args): number {
     if (!isRecord(metadata)) continue;
     const from = metadata['from'];
     const to = metadata['to'];
-    const nextFrom = typeof from === 'string' ? (hashes.get(from) ?? from) : from;
+    const nextFrom =
+      typeof from === 'string' ? (hashes.get(from) ?? from) : from;
     const nextTo = typeof to === 'string' ? (hashes.get(to) ?? to) : to;
     if (nextFrom === from && nextTo === to) continue;
     const opsPath = join(dirname(path), 'ops.json');
-    const ops = existsSync(opsPath) ? parseJson(readFileSync(opsPath, 'utf8')) : undefined;
+    const ops = existsSync(opsPath)
+      ? parseJson(readFileSync(opsPath, 'utf8'))
+      : undefined;
     if (existsSync(opsPath) && ops === undefined) {
       stops.push(`${display(opsPath)}: not valid JSON`);
       continue;
@@ -2417,7 +2797,10 @@ function main({ root, replacements, errors }: Args): number {
       nextFrom !== undefined &&
       nextTo !== undefined
     ) {
-      const migrationHash = computeMigrationHash({ ...metadata, from: nextFrom, to: nextTo }, ops);
+      const migrationHash = computeMigrationHash(
+        { ...metadata, from: nextFrom, to: nextTo },
+        ops,
+      );
       next = next.replace(`"${oldMigrationHash}"`, `"${migrationHash}"`);
     }
     referenceWrites.set(path, next);
@@ -2439,7 +2822,8 @@ function main({ root, replacements, errors }: Args): number {
   }
 
   try {
-    for (const path of files.leftovers) rmSync(path, { recursive: true, force: true });
+    for (const path of files.leftovers)
+      rmSync(path, { recursive: true, force: true });
     for (const [dir, content] of newDirectories)
       writeDirectory(dir, content, directorySources.get(dir) ?? dir);
     for (const [path, text] of snapshotRewrites) writeFile(path, text);
@@ -2453,8 +2837,11 @@ function main({ root, replacements, errors }: Args): number {
     );
     return 1;
   }
-  const rewrittenFiles = snapshotRewrites.length + referenceWrites.size + contractWrites.size;
-  const lines = [...summary(root, contractsFound, rewrittenFiles, removals.size, hashes)];
+  const rewrittenFiles =
+    snapshotRewrites.length + referenceWrites.size + contractWrites.size;
+  const lines = [
+    ...summary(root, contractsFound, rewrittenFiles, removals.size, hashes),
+  ];
   process.stdout.write(`${lines.join('\n')}\n`);
   return 0;
 }

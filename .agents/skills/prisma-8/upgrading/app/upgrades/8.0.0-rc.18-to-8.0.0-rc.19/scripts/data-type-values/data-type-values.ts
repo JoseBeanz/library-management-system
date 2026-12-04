@@ -52,7 +52,8 @@ const HASH = /^[0-9a-f]{64}$/;
 const TEMPORARY_SUFFIX = '.data-type-values-tmp';
 
 function isRecord(value: unknown): value is JsonRecord {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
@@ -91,22 +92,46 @@ function canonicalizeJson(value: Json): string {
 
 type PathSegment = string | readonly string[];
 
-function matchesPath(path: readonly string[], pattern: readonly PathSegment[]): boolean {
+function matchesPath(
+  path: readonly string[],
+  pattern: readonly PathSegment[],
+): boolean {
   if (path.length !== pattern.length) return false;
   return pattern.every((segment, index) => {
     const value = path[index];
     if (value === undefined) return false;
     if (segment === '*') return true;
-    return typeof segment === 'string' ? value === segment : segment.includes(value);
+    return typeof segment === 'string'
+      ? value === segment
+      : segment.includes(value);
   });
 }
 
 const SQL_PRESERVED_EMPTY: readonly (readonly PathSegment[])[] = [
   ['storage', 'namespaces', '*', 'entries', 'table'],
   ['storage', 'namespaces', '*', 'entries', 'table', '*'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', ['uniques', 'indexes', 'foreignKeys']],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    ['uniques', 'indexes', 'foreignKeys'],
+  ],
   ['storage', 'namespaces', '*', 'entries', 'table', '*', 'indexes', 'unique'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', 'columns', '*', 'default', 'value'],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    'columns',
+    '*',
+    'default',
+    'value',
+  ],
 ];
 const COLUMN_DEFAULT_VALUE: readonly PathSegment[] = [
   'storage',
@@ -168,24 +193,30 @@ function isDefaultValue(value: Json): boolean {
 function isPreservedEmpty(path: readonly string[], key: string): boolean {
   if (key === 'nullable') return true;
   if (key === 'elementNullable' && path.at(-2) === 'many') return true;
-  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern))) return true;
+  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern)))
+    return true;
   if (
     path.length >= COLUMN_DEFAULT_VALUE.length &&
-    matchesPath(path.slice(0, COLUMN_DEFAULT_VALUE.length), COLUMN_DEFAULT_VALUE)
+    matchesPath(
+      path.slice(0, COLUMN_DEFAULT_VALUE.length),
+      COLUMN_DEFAULT_VALUE,
+    )
   )
     return true;
   return SQL_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern));
 }
 
 function omitDefaults(value: Json, path: readonly string[]): Json {
-  if (Array.isArray(value)) return value.map((item) => omitDefaults(item, path));
+  if (Array.isArray(value))
+    return value.map((item) => omitDefaults(item, path));
   if (!isRecord(value)) return value;
   const result: JsonRecord = {};
   for (const [key, child] of Object.entries(value)) {
     const childPath = [...path, key];
     if (key === '_generated') continue;
     if (key === 'generated' && child === false) continue;
-    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction') continue;
+    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction')
+      continue;
     if (isDefaultValue(child) && !isPreservedEmpty(childPath, key)) continue;
     result[key] = omitDefaults(child, childPath);
   }
@@ -219,11 +250,15 @@ function sortTableArrays(storage: Json): Json {
       const sortedTable: JsonRecord = { ...table };
       for (const key of ['checks', 'indexes', 'uniques']) {
         const list = table[key];
-        if (Array.isArray(list)) sortedTable[key] = [...list].sort(compareByName);
+        if (Array.isArray(list))
+          sortedTable[key] = [...list].sort(compareByName);
       }
       sortedTables[tableName] = sortedTable;
     }
-    sortedNamespaces[namespaceId] = { ...namespace, entries: { ...entries, table: sortedTables } };
+    sortedNamespaces[namespaceId] = {
+      ...namespace,
+      entries: { ...entries, table: sortedTables },
+    };
   }
   return { ...storage, namespaces: sortedNamespaces };
 }
@@ -265,7 +300,10 @@ function computeStorageHash(contract: JsonRecord): string {
   const { storageHash: _published, ...withoutHash } = storage;
   const hashed: JsonRecord = {
     schemaVersion: '1',
-    targetFamily: typeof contract['targetFamily'] === 'string' ? contract['targetFamily'] : '',
+    targetFamily:
+      typeof contract['targetFamily'] === 'string'
+        ? contract['targetFamily']
+        : '',
     target: typeof contract['target'] === 'string' ? contract['target'] : '',
     profileHash: '',
     roots: {},
@@ -282,12 +320,16 @@ function computeStorageHash(contract: JsonRecord): string {
     storage: sortTableArrays(withoutDefaults['storage'] ?? {}),
   };
   const sorted = sortKeys(withSortedStorage);
-  return isRecord(sorted) ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2)) : '';
+  return isRecord(sorted)
+    ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2))
+    : '';
 }
 
 function computeMigrationHash(metadata: JsonRecord, ops: Json): string {
   const { migrationHash: _migrationHash, ...withoutHash } = metadata;
-  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(sha256);
+  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(
+    sha256,
+  );
   return sha256(canonicalizeJson(parts));
 }
 
@@ -317,7 +359,9 @@ function isFile(path: string): boolean {
 
 /** A file, or a link to one: the script reads and writes through links to files. */
 function isFileEntry(dir: string, entry: Dirent): boolean {
-  return entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)));
+  return (
+    entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)))
+  );
 }
 
 /** A file the script reads, by the path it was reached through: its own path rather than a link's. */
@@ -347,8 +391,12 @@ function listFiles(root: string): ProjectFiles {
         leftovers.push(path);
         continue;
       }
-      if (entry.isDirectory() || (entry.isSymbolicLink() && isDirectory(path))) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.')) visit(path);
+      if (
+        entry.isDirectory() ||
+        (entry.isSymbolicLink() && isDirectory(path))
+      ) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.'))
+          visit(path);
         continue;
       }
       if (!isFileEntry(dir, entry)) continue;
@@ -362,12 +410,19 @@ function listFiles(root: string): ProjectFiles {
   visit(root);
   const files = [...found.values()];
   const named = (test: (file: FoundFile, name: string) => boolean): string[] =>
-    files.filter((file) => test(file, basename(file.path))).map((file) => file.path);
+    files
+      .filter((file) => test(file, basename(file.path)))
+      .map((file) => file.path);
   return {
     json: named((_file, name) => name.endsWith('.json')),
     migrationJson: named((_file, name) => name === 'migration.json'),
-    refs: named((file, name) => name.endsWith('.json') && basename(dirname(file.path)) === 'refs'),
-    migrationTs: named((file, name) => name === 'migration.ts' && file.inMigrationPackage),
+    refs: named(
+      (file, name) =>
+        name.endsWith('.json') && basename(dirname(file.path)) === 'refs',
+    ),
+    migrationTs: named(
+      (file, name) => name === 'migration.ts' && file.inMigrationPackage,
+    ),
     leftovers,
   };
 }
@@ -384,7 +439,8 @@ function isSnapshotContract(path: string): boolean {
 function mapRecord(value: Json, map: (key: string, child: Json) => Json): Json {
   if (!isRecord(value)) return value;
   const result: JsonRecord = {};
-  for (const [key, child] of Object.entries(value)) result[key] = map(key, child);
+  for (const [key, child] of Object.entries(value))
+    result[key] = map(key, child);
   return result;
 }
 
@@ -395,12 +451,17 @@ function mapEntries(
   rewrite: (entry: JsonRecord, path: readonly string[]) => JsonRecord,
 ): Json {
   if (!isRecord(value)) return value;
-  if (patterns.some((pattern) => matchesPath(path, pattern))) return rewrite(value, path);
+  if (patterns.some((pattern) => matchesPath(path, pattern)))
+    return rewrite(value, path);
   const leadsToEntry = patterns.some(
-    (pattern) => path.length < pattern.length && matchesPath(path, pattern.slice(0, path.length)),
+    (pattern) =>
+      path.length < pattern.length &&
+      matchesPath(path, pattern.slice(0, path.length)),
   );
   return leadsToEntry
-    ? mapRecord(value, (key, child) => mapEntries(child, [...path, key], patterns, rewrite))
+    ? mapRecord(value, (key, child) =>
+        mapEntries(child, [...path, key], patterns, rewrite),
+      )
     : value;
 }
 
@@ -479,7 +540,10 @@ function scanBlocks(text: string): Block[] {
   return blocks;
 }
 
-function innermostBlock(blocks: readonly Block[], position: number): Block | undefined {
+function innermostBlock(
+  blocks: readonly Block[],
+  position: number,
+): Block | undefined {
   let found: Block | undefined;
   for (const block of blocks) {
     if (
@@ -500,12 +564,18 @@ function isStorageTypeBlock(blocks: readonly Block[], block: Block): boolean {
   const types = block.parent;
   return (
     types?.label === 'types' &&
-    blocks.some((other) => other.parent === types.parent && other.label === 'namespaces')
+    blocks.some(
+      (other) => other.parent === types.parent && other.label === 'namespaces',
+    )
   );
 }
 
 function isInColumnDefault(block: Block): boolean {
-  for (let ancestor = block.parent; ancestor !== undefined; ancestor = ancestor.parent)
+  for (
+    let ancestor = block.parent;
+    ancestor !== undefined;
+    ancestor = ancestor.parent
+  )
     if (
       ancestor.label === 'default' &&
       ancestor.parent !== undefined &&
@@ -516,7 +586,10 @@ function isInColumnDefault(block: Block): boolean {
 }
 
 function holdsDataType(blocks: readonly Block[], block: Block): boolean {
-  return (isColumnBlock(block) || isStorageTypeBlock(blocks, block)) && !isInColumnDefault(block);
+  return (
+    (isColumnBlock(block) || isStorageTypeBlock(blocks, block)) &&
+    !isInColumnDefault(block)
+  );
 }
 
 function genericArgumentEnd(text: string, start: number): number {
@@ -530,7 +603,8 @@ function genericArgumentEnd(text: string, start: number): number {
       continue;
     }
     if (char === "'" || char === '"' || char === '`') quote = char;
-    else if (char === '{' || char === '[' || char === '(' || char === '<') depth++;
+    else if (char === '{' || char === '[' || char === '(' || char === '<')
+      depth++;
     else if (char === '}' || char === ']' || char === ')') depth--;
     else if (char === '>') {
       if (depth === 0) return index;
@@ -546,9 +620,13 @@ function memberOf(
   block: Block,
   name: string,
 ): string | undefined {
-  const pattern = new RegExp(`readonly ${name}: (['"])((?:\\\\.|(?!\\1).)*)\\1`, 'g');
+  const pattern = new RegExp(
+    `readonly ${name}: (['"])((?:\\\\.|(?!\\1).)*)\\1`,
+    'g',
+  );
   for (const member of text.slice(block.start, block.end).matchAll(pattern)) {
-    if (innermostBlock(blocks, block.start + member.index) === block) return member[2];
+    if (innermostBlock(blocks, block.start + member.index) === block)
+      return member[2];
   }
   return undefined;
 }
@@ -565,7 +643,8 @@ function literalEnd(text: string, start: number): number {
       continue;
     }
     if (char === "'" || char === '"' || char === '`') quote = char;
-    else if (char === '{' || char === '[' || char === '(' || char === '<') depth++;
+    else if (char === '{' || char === '[' || char === '(' || char === '<')
+      depth++;
     else if (char === '}' || char === ']' || char === ')' || char === '>') {
       if (depth === 0) return index;
       depth--;
@@ -594,7 +673,10 @@ function bracketEnd(text: string, open: number): number {
   return text.length;
 }
 
-function replaceQuotedHashes(text: string, hashes: ReadonlyMap<string, string>): string {
+function replaceQuotedHashes(
+  text: string,
+  hashes: ReadonlyMap<string, string>,
+): string {
   return text.replace(/"([0-9a-f]{64})"/g, (match: string, hash: string) => {
     const next = hashes.get(hash);
     return next === undefined ? match : `"${next}"`;
@@ -610,8 +692,14 @@ function readDirectory(dir: string): Map<string, string> {
   return files;
 }
 
-function sameFiles(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
-  return a.size === b.size && [...a].every(([name, content]) => b.get(name) === content);
+function sameFiles(
+  a: ReadonlyMap<string, string>,
+  b: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([name, content]) => b.get(name) === content)
+  );
 }
 
 function temporaryPath(path: string): string {
@@ -620,7 +708,8 @@ function temporaryPath(path: string): string {
 
 function writeWithModeOf(path: string, text: string, modeSource: string): void {
   writeFileSync(path, text);
-  if (existsSync(modeSource)) chmodSync(path, statSync(modeSource).mode & 0o7777);
+  if (existsSync(modeSource))
+    chmodSync(path, statSync(modeSource).mode & 0o7777);
 }
 
 function writeFile(path: string, text: string): void {
@@ -630,7 +719,11 @@ function writeFile(path: string, text: string): void {
   renameSync(temporary, target);
 }
 
-function writeDirectory(dir: string, files: ReadonlyMap<string, string>, sourceDir: string): void {
+function writeDirectory(
+  dir: string,
+  files: ReadonlyMap<string, string>,
+  sourceDir: string,
+): void {
   const temporary = temporaryPath(dir);
   mkdirSync(temporary);
   for (const [name, text] of files)
@@ -655,10 +748,15 @@ function summary(
   directories: number,
   hashes: ReadonlyMap<string, string>,
 ): readonly string[] {
-  if (contractsFound === 0) return [`No SQLite contract was found under ${root}; nothing changed.`];
+  if (contractsFound === 0)
+    return [`No SQLite contract was found under ${root}; nothing changed.`];
   if (files === 0 && directories === 0)
     return ['The project is already in the new form; nothing changed.'];
-  const renamed = count(directories, 'snapshot directory', 'snapshot directories');
+  const renamed = count(
+    directories,
+    'snapshot directory',
+    'snapshot directories',
+  );
   const changes = `Rewrote ${count(files, 'file', 'files')} and renamed ${renamed}.`;
   if (hashes.size === 0) return [changes];
   return [
@@ -673,11 +771,15 @@ function summary(
 function storedDatetime(value: Json): Json {
   if (typeof value !== 'string') return value;
   const match = UTC_INSTANT.exec(value);
-  return match === null ? value : `${match[1]}.${(match[2] ?? '').padEnd(3, '0')}Z`;
+  return match === null
+    ? value
+    : `${match[1]}.${(match[2] ?? '').padEnd(3, '0')}Z`;
 }
 
 function storedDatetimes(value: Json): Json {
-  return Array.isArray(value) ? value.map(storedDatetime) : storedDatetime(value);
+  return Array.isArray(value)
+    ? value.map(storedDatetime)
+    : storedDatetime(value);
 }
 
 interface Rewrite {
@@ -695,7 +797,8 @@ function rewriteDatetimeEnums(contract: JsonRecord): Rewrite {
   let changed = false;
   const rewritten = (values: readonly Json[]): Json[] => {
     const next = values.map(storedDatetime);
-    if (canonicalizeJson(next) !== canonicalizeJson([...values])) changed = true;
+    if (canonicalizeJson(next) !== canonicalizeJson([...values]))
+      changed = true;
     return next;
   };
 
@@ -707,7 +810,9 @@ function rewriteDatetimeEnums(contract: JsonRecord): Rewrite {
             kind !== 'enum'
               ? enums
               : mapRecord(enums, (name, enumType) => {
-                  const members = isRecord(enumType) ? enumType['members'] : undefined;
+                  const members = isRecord(enumType)
+                    ? enumType['members']
+                    : undefined;
                   if (
                     !isRecord(enumType) ||
                     enumType['codecId'] !== DATETIME_CODEC ||
@@ -716,7 +821,9 @@ function rewriteDatetimeEnums(contract: JsonRecord): Rewrite {
                     return enumType;
                   datetimeEnums.add(enumKey(namespaceId, name));
                   const values = rewritten(
-                    members.map((member) => (isRecord(member) ? (member['value'] ?? null) : null)),
+                    members.map((member) =>
+                      isRecord(member) ? (member['value'] ?? null) : null,
+                    ),
                   );
                   return {
                     ...enumType,
@@ -733,7 +840,9 @@ function rewriteDatetimeEnums(contract: JsonRecord): Rewrite {
 
   const storage = contract['storage'];
   const namespaces = isRecord(storage) ? storage['namespaces'] : undefined;
-  for (const namespace of isRecord(namespaces) ? Object.values(namespaces) : []) {
+  for (const namespace of isRecord(namespaces)
+    ? Object.values(namespaces)
+    : []) {
     const entries = isRecord(namespace) ? namespace['entries'] : undefined;
     const tables = isRecord(entries) ? entries['table'] : undefined;
     for (const table of isRecord(tables) ? Object.values(tables) : []) {
@@ -747,7 +856,9 @@ function rewriteDatetimeEnums(contract: JsonRecord): Rewrite {
           typeof valueSet['namespaceId'] === 'string' &&
           typeof valueSet['entityName'] === 'string'
         )
-          datetimeEnums.add(enumKey(valueSet['namespaceId'], valueSet['entityName']));
+          datetimeEnums.add(
+            enumKey(valueSet['namespaceId'], valueSet['entityName']),
+          );
       }
     }
   }
@@ -763,7 +874,9 @@ function rewriteDatetimeEnums(contract: JsonRecord): Rewrite {
                   entryKind !== 'valueSet'
                     ? valueSets
                     : mapRecord(valueSets, (name, valueSet) => {
-                        const values = isRecord(valueSet) ? valueSet['values'] : undefined;
+                        const values = isRecord(valueSet)
+                          ? valueSet['values']
+                          : undefined;
                         if (
                           !datetimeEnums.has(enumKey(namespaceId, name)) ||
                           !isRecord(valueSet) ||
@@ -794,7 +907,8 @@ function rewriteContract(contract: JsonRecord): Rewrite {
   let changed = false;
   const rewriteEntry = (entry: JsonRecord): JsonRecord => {
     const codecId = entry['codecId'];
-    const dataType = typeof codecId === 'string' ? DATA_TYPES[codecId] : undefined;
+    const dataType =
+      typeof codecId === 'string' ? DATA_TYPES[codecId] : undefined;
     if (dataType === undefined) return entry;
     let next = entry;
     if (entry['dataType'] === PREVIOUS_DATA_TYPE) {
@@ -809,14 +923,18 @@ function rewriteContract(contract: JsonRecord): Rewrite {
       columnDefault['value'] !== undefined
     ) {
       const value = storedDatetimes(columnDefault['value']);
-      if (canonicalizeJson(value) !== canonicalizeJson(columnDefault['value'])) {
+      if (
+        canonicalizeJson(value) !== canonicalizeJson(columnDefault['value'])
+      ) {
         next = { ...next, default: { ...columnDefault, value } };
         changed = true;
       }
     }
     return next;
   };
-  const enums = rewriteDatetimeEnums(mapContractEntries(contract, DATA_TYPE_PATHS, rewriteEntry));
+  const enums = rewriteDatetimeEnums(
+    mapContractEntries(contract, DATA_TYPE_PATHS, rewriteEntry),
+  );
   return {
     contract: enums.contract,
     changed: changed || enums.changed,
@@ -833,7 +951,9 @@ interface Edit {
 /** The quoted instants between `start` and `end`, each written as `sqlite/datetime` stores it. */
 function datetimeEdits(text: string, start: number, end: number): Edit[] {
   const edits: Edit[] = [];
-  for (const match of text.slice(start, end).matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)) {
+  for (const match of text
+    .slice(start, end)
+    .matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)) {
     const value = match[2] ?? '';
     const stored = storedDatetime(value);
     if (stored === value) continue;
@@ -851,7 +971,9 @@ function rewriteDts(
   const blocks = scanBlocks(text);
   const edits: Edit[] = [];
 
-  for (const match of text.matchAll(/readonly dataType: (['"])sqlite\/text\1/g)) {
+  for (const match of text.matchAll(
+    /readonly dataType: (['"])sqlite\/text\1/g,
+  )) {
     const block = innermostBlock(blocks, match.index);
     if (block === undefined || !holdsDataType(blocks, block)) continue;
     const codecId = memberOf(text, blocks, block, 'codecId');
@@ -865,7 +987,9 @@ function rewriteDts(
     });
   }
 
-  for (const match of text.matchAll(/DefaultLiteralValue<\s*(['"])sqlite\/datetime@1\1\s*,\s*/g)) {
+  for (const match of text.matchAll(
+    /DefaultLiteralValue<\s*(['"])sqlite\/datetime@1\1\s*,\s*/g,
+  )) {
     const start = match.index + match[0].length;
     edits.push(...datetimeEdits(text, start, genericArgumentEnd(text, start)));
   }
@@ -930,13 +1054,21 @@ interface ContractPlan {
 
 const JSON_FILES_THAT_MUST_PARSE = new Set(['contract.json', 'migration.json']);
 
-function parseRoot(args: readonly string[]): { readonly root: string; readonly errors: string[] } {
-  const errors = args.filter((arg) => arg.startsWith('-')).map((arg) => `${arg}: unknown option`);
+function parseRoot(args: readonly string[]): {
+  readonly root: string;
+  readonly errors: string[];
+} {
+  const errors = args
+    .filter((arg) => arg.startsWith('-'))
+    .map((arg) => `${arg}: unknown option`);
   const positional = args.filter((arg) => !arg.startsWith('-'));
-  if (positional.length > 1) errors.push(`expected one project root, got ${positional.length}`);
+  if (positional.length > 1)
+    errors.push(`expected one project root, got ${positional.length}`);
   const root = resolve(positional[0] ?? process.cwd());
-  if (errors.length === 0 && !isDirectory(root)) errors.push(`${root}: not a directory`);
-  if (errors.length > 0) errors.push('Usage: node data-type-values.ts [project-root]');
+  if (errors.length === 0 && !isDirectory(root))
+    errors.push(`${root}: not a directory`);
+  if (errors.length > 0)
+    errors.push('Usage: node data-type-values.ts [project-root]');
   return { root, errors };
 }
 
@@ -951,7 +1083,8 @@ function main({
     process.stderr.write(`${errors.join('\n')}\n`);
     return 1;
   }
-  const display = (path: string): string => relative(root, path).split(sep).join('/');
+  const display = (path: string): string =>
+    relative(root, path).split(sep).join('/');
   const files = listFiles(root);
   const plans: ContractPlan[] = [];
   const notices: string[] = [];
@@ -963,7 +1096,8 @@ function main({
     const contract = parseJson(text);
     if (
       contract === undefined &&
-      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) || files.refs.includes(path))
+      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) ||
+        files.refs.includes(path))
     ) {
       stops.push(`${display(path)}: not valid JSON`);
       continue;
@@ -978,11 +1112,17 @@ function main({
     contractsFound++;
     const snapshot = isSnapshotContract(path);
     const stored = contract['storage']['storageHash'];
-    const oldHash = snapshot ? basename(dirname(path)) : typeof stored === 'string' ? stored : '';
+    const oldHash = snapshot
+      ? basename(dirname(path))
+      : typeof stored === 'string'
+        ? stored
+        : '';
     const rewrite = rewriteContract(contract);
     if (!rewrite.changed) continue;
     if (computeStorageHash(contract) !== oldHash)
-      notices.push(`${display(path)}: stored hash did not recompute; rehashed from content`);
+      notices.push(
+        `${display(path)}: stored hash did not recompute; rehashed from content`,
+      );
     const newHash = computeStorageHash(rewrite.contract);
     const contractWithHash = withStorageHash(rewrite.contract, newHash);
     plans.push({
@@ -990,13 +1130,17 @@ function main({
       snapshot,
       oldHash,
       newHash,
-      content: snapshot ? snapshotForm(contractWithHash) : emittedForm(contractWithHash, text),
+      content: snapshot
+        ? snapshotForm(contractWithHash)
+        : emittedForm(contractWithHash, text),
       datetimeEnums: rewrite.datetimeEnums,
     });
   }
 
   const hashes = new Map<string, string>();
-  for (const plan of [...plans].sort((a, b) => Number(b.snapshot) - Number(a.snapshot)))
+  for (const plan of [...plans].sort(
+    (a, b) => Number(b.snapshot) - Number(a.snapshot),
+  ))
     if (plan.oldHash !== plan.newHash && !hashes.has(plan.oldHash))
       hashes.set(plan.oldHash, plan.newHash);
 
@@ -1011,7 +1155,9 @@ function main({
     const dtsPath = plan.snapshot
       ? join(dirname(plan.path), 'contract.d.ts')
       : `${plan.path.slice(0, -'.json'.length)}.d.ts`;
-    const dtsHashes = plan.snapshot ? hashes : new Map([...hashes, [plan.oldHash, plan.newHash]]);
+    const dtsHashes = plan.snapshot
+      ? hashes
+      : new Map([...hashes, [plan.oldHash, plan.newHash]]);
     const dts = existsSync(dtsPath)
       ? rewriteDts(readFileSync(dtsPath, 'utf8'), plan.datetimeEnums, dtsHashes)
       : undefined;
@@ -1034,7 +1180,9 @@ function main({
     if (dts !== undefined) content.set('contract.d.ts', dts);
     const planned = newDirectories.get(newDir);
     if (planned !== undefined && !sameFiles(planned, content)) {
-      stops.push(`${display(newDir)}: snapshot directory already exists with different content`);
+      stops.push(
+        `${display(newDir)}: snapshot directory already exists with different content`,
+      );
       continue;
     }
     newDirectories.set(newDir, content);
@@ -1043,7 +1191,10 @@ function main({
   for (const [dir, content] of newDirectories) {
     if (sourceDirectories.has(dir) || !existsSync(dir)) continue;
     if (sameFiles(readDirectory(dir), content)) newDirectories.delete(dir);
-    else stops.push(`${display(dir)}: snapshot directory already exists with different content`);
+    else
+      stops.push(
+        `${display(dir)}: snapshot directory already exists with different content`,
+      );
   }
 
   for (const path of files.migrationJson) {
@@ -1052,11 +1203,14 @@ function main({
     if (!isRecord(metadata)) continue;
     const from = metadata['from'];
     const to = metadata['to'];
-    const nextFrom = typeof from === 'string' ? (hashes.get(from) ?? from) : from;
+    const nextFrom =
+      typeof from === 'string' ? (hashes.get(from) ?? from) : from;
     const nextTo = typeof to === 'string' ? (hashes.get(to) ?? to) : to;
     if (nextFrom === from && nextTo === to) continue;
     const opsPath = join(dirname(path), 'ops.json');
-    const ops = existsSync(opsPath) ? parseJson(readFileSync(opsPath, 'utf8')) : undefined;
+    const ops = existsSync(opsPath)
+      ? parseJson(readFileSync(opsPath, 'utf8'))
+      : undefined;
     if (existsSync(opsPath) && ops === undefined) {
       stops.push(`${display(opsPath)}: not valid JSON`);
       continue;
@@ -1069,7 +1223,10 @@ function main({
       nextFrom !== undefined &&
       nextTo !== undefined
     ) {
-      const migrationHash = computeMigrationHash({ ...metadata, from: nextFrom, to: nextTo }, ops);
+      const migrationHash = computeMigrationHash(
+        { ...metadata, from: nextFrom, to: nextTo },
+        ops,
+      );
       next = next.replace(`"${oldMigrationHash}"`, `"${migrationHash}"`);
     }
     referenceWrites.set(path, next);
@@ -1094,7 +1251,8 @@ function main({
   }
 
   try {
-    for (const path of files.leftovers) rmSync(path, { recursive: true, force: true });
+    for (const path of files.leftovers)
+      rmSync(path, { recursive: true, force: true });
     for (const [dir, content] of newDirectories)
       writeDirectory(dir, content, directorySources.get(dir) ?? dir);
     for (const [path, text] of snapshotRewrites) writeFile(path, text);
@@ -1108,7 +1266,8 @@ function main({
     );
     return 1;
   }
-  const rewrittenFiles = snapshotRewrites.length + referenceWrites.size + contractWrites.size;
+  const rewrittenFiles =
+    snapshotRewrites.length + referenceWrites.size + contractWrites.size;
   const lines = [
     ...notices,
     ...summary(root, contractsFound, rewrittenFiles, removals.size, hashes),

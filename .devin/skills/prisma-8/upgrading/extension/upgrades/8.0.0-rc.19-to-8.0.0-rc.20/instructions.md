@@ -1,12 +1,12 @@
 ---
-from: "8.0.0-rc.19"
-to: "8.0.0-rc.20"
+from: '8.0.0-rc.19'
+to: '8.0.0-rc.20'
 changes:
   - id: engine-pin-moves-to-0-9-0
     summary: |
       The toolchain now peers `@prisma/cli-engine@0.9.0` (up from 0.7.0). An extension package whose tests or tooling load `@prisma/cli-engine` alongside the Prisma toolchain must move it to `0.9.0`, in `package.json` or in a `pnpm-workspace.yaml` catalog. A separate CLI that the package builds on the engine is not affected. The detection matches an engine version below 0.9 in either file.
     detection:
-      glob: "**/{package.json,pnpm-workspace.yaml}"
+      glob: '**/{package.json,pnpm-workspace.yaml}'
       matches:
         - '[\x27"]@prisma/cli-engine[\x27"]\s*:\s*[\x27"]?[^\x27"\n#]*(?<![\d.])0\.[0-8](?!\d)'
   - id: piped-output-needs-json
@@ -16,7 +16,7 @@ changes:
     summary: |
       A stored SQL contract whose columns name a type alias in `typeRef` no longer loads. Run `scripts/expand-type-aliases/expand-type-aliases.ts` from the extension's package root, then re-emit the bundled contract. If the re-emit drops a type alias that no field uses, add a migration with no operations to the re-emitted hash, move the head ref to it, and add it to the migrations the descriptor ships. The script writes each alias's parameters into the columns typed by it, in every stored contract the extension ships, its migration snapshots included, and rewrites the hashes and references that change.
     detection:
-      glob: "**/contract.json"
+      glob: '**/contract.json'
       matches:
         - '"typeRef"\s*:'
     script: ./scripts/expand-type-aliases/expand-type-aliases.ts
@@ -24,14 +24,14 @@ changes:
     summary: |
       A TypeScript contract space that registers a database type now writes it under `databaseTypes` instead of `types`. Rename the key and keep its entries. `defineContract` refuses a `types` key with `CONTRACT.TYPES_KEY_REMOVED`. The contract and its storage hash do not change. The detection matches a `types` key whose entries are `kind: 'codec-instance'` literals.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: '**/*.{ts,mts,cts,tsx}'
       matches:
         - '(?<![\w$.\x27"])types\s*:\s*\{\s*(?:\[[^\]]*\]|[\w$]+|[\x27"][^\x27"]*[\x27"])\s*:\s*\{\s*kind\s*:\s*[\x27"]codec-instance[\x27"]'
   - id: column-type-ref-removed
     summary: |
       `ColumnTypeDescriptor.typeRef`, `StorageColumn.typeRef` and `ExecutionContext.types` are removed. Read a column's codec and parameters from its own `codecId` and `typeParams`. The codec instance of a parameterized column is now named `<col:Table.column>`, never after a type alias. The detection matches TypeScript that reads `typeRef` or the execution context's `types`.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: '**/*.{ts,mts,cts,tsx}'
       matches:
         - '(?<![\w$])typeRef(?![\w$])'
         - '[cC]ontext\.types(?![\w$])'
@@ -42,7 +42,7 @@ changes:
     summary: |
       `AuthoringEntityContext` has a required `dataTypes: DataTypeSupport`, the stack's data types with their authoring entries, in place of `dataTypeLookup`; its `readWrittenValueForCodec` hook and the `WrittenValueReading` type are removed. Where an extension builds an `AuthoringEntityContext`, replace `dataTypeLookup` with `dataTypes` from the contract source context or the assembled stack (`assembleDataTypeSupport`), and read the data type lookup as `ctx.dataTypes.lookup`. To read a written value into a codec, call `readWrittenValueIntoCodec({ support, codecLookup, ref, written, subject })` from `@internal/framework-components/authoring`, which returns the stored value or a refusal with its code and message. The detection matches code that uses the removed hook or type, builds the context by hand, or reads `dataTypeLookup` from a context.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: '**/*.{ts,mts,cts,tsx}'
       matches:
         - '(?<![\w$])readWrittenValueForCodec(?![\w$])'
         - '(?<![\w$])WrittenValueReading(?![\w$])'
@@ -52,7 +52,7 @@ changes:
     summary: |
       `readEnumBlockMembers` reads every member through `readWrittenValueIntoCodec` and no longer reads a member's value as JSON. A block member with a value must have an entry in the block's `writtenValues`, which the PSL block interpreter records for every literal and for a list of literals; a member without one throws an `InternalError`, and a bare member is read from its name. `writtenValues` now holds a `WrittenValue`, which may be a list. An extension that builds an enum block itself sets `writtenValues` for each member with a value, as `{ kind: 'string', text }` for text. The detection matches code that calls `readEnumBlockMembers` or reads `writtenValues`.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: '**/*.{ts,mts,cts,tsx}'
       matches:
         - '(?<![\w$])readEnumBlockMembers\('
         - '\.writtenValues(?![\w$])'
@@ -60,77 +60,77 @@ changes:
     summary: |
       `accessWidening` is renamed `accessChanges` on `MigrationPlanSubjects` (from `@prisma/orm-framework/components/control`) and on every type that extends it: `MigrationPlannerSuccessResult`, `PerSpacePlan` and `DbUpdateSuccess`. The subjects argument of `plannerSuccess` from `@prisma/orm-family-sql/family/control` takes `accessChanges`, and the control API option `acceptAccessWidening` becomes `acceptAccessChanges`. There is no alias for the old names.
     detection:
-      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      glob: '**/*.{ts,tsx,mts,cts,js,mjs,cjs}'
       matches:
         - '(?<![\w$])(?:acceptAccessWidening|accessWidening)(?![\w$])'
   - id: statement-planning-target-namespaces
     summary: |
       In `@prisma/orm-family-sql/family/control`, `SchemaTables` gains `hasNamespace(namespaceId)`, and `StatementPlanningTarget` gains an optional `namespaces` member. A `SchemaTables` or a test double of it adds `hasNamespace`; a target with several namespaces may add `namespaces`.
     detection:
-      glob: "**/*.{ts,mts,cts}"
+      glob: '**/*.{ts,mts,cts}'
       matches:
         - '(?<![\w$])(?:StatementPlanningTarget|SchemaTables)(?![\w$])'
   - id: schema-ownership-namespace-spaces
     summary: |
       `SchemaOwnership` from `@prisma/orm-framework/components/control` gains `namespaceDeclaringSpaces(namespaceId)`: the ids of the contract spaces that declare the namespace. A test double of it adds the method.
     detection:
-      glob: "**/*.{ts,mts,cts}"
+      glob: '**/*.{ts,mts,cts}'
       matches:
         - '(?<![\w$])SchemaOwnership(?![\w$])'
   - id: namespace-rename-statement
     summary: |
       `ResolvedRenameStatement` from `@prisma/orm-framework/components/control` gains `ResolvedNamespaceRenameStatement`, `{ kind: 'rename', entity: 'namespace', from, to }`, whose `from` and `to` are namespace ids. Code that switches over a rename's `entity` handles `'namespace'`.
     detection:
-      glob: "**/*.{ts,mts,cts}"
+      glob: '**/*.{ts,mts,cts}'
       matches:
         - '(?<![\w$])ResolvedRenameStatement(?![\w$])'
   - id: check-expectation
     summary: |
       A migration check that expects one object to be absent or present can now say so in an optional `expectation` field, and a failed precheck's message then names the object: `That check failed: the database already has index "Item_state_idx".` instead of `That check failed on this database.` Checks written without it keep working and keep the generic sentence.
     detection:
-      glob: "**/ops.json"
+      glob: '**/ops.json'
       matches:
         - '(?:\{\s*"description": "(?:[^"\\]|\\.)*",\s*"sql": "(?:SELECT (?:NOT )?EXISTS \(SELECT 1 AS \\"one\\" FROM \\"(?:information_schema\\"\.\\"columns|pg_extension|pg_constraint|pg_class|pg_policies|pg_type|pg_enum|pg_indexes|pg_namespace)\\"(?: AS \\"\w+\\")?(?: INNER JOIN \\"pg_(?:namespace|type|class)\\" AS \\"\w+\\" ON \\"\w+\\"\.\\"\w+\\" = \\"\w+\\"\.\\"\w+\\")* WHERE (?:[^"\\]|\\"(?:table_schema|table_name|column_name|extname|conname|connamespace|conrelid|nspname|schemaname|tablename|policyname|indexname|typname|typnamespace|enumlabel|enumtypid|relname|relkind|oid|type|name|c|n|t|e|i|p)\\")*?\) AS \\"result\\"|SELECT \(to_regclass\(\$\d+\)\) IS (?:NOT )?NULL AS \\"result\\"|SELECT COUNT\(\*\) (?:= 0|> 0) AS \\"result\\" FROM (?:\\"sqlite_master\\"|pragma_table_info\([^)"]*\)|pragma_index_list\([^)"]*\)) WHERE (?:[^"\\]|\\"(?:table_schema|table_name|column_name|extname|conname|connamespace|conrelid|nspname|schemaname|tablename|policyname|indexname|typname|typnamespace|enumlabel|enumtypid|relname|relkind|oid|type|name|c|n|t|e|i|p)\\")*?)"(?:,\s*"params": \[[^\]]*\])?\s*\}|"source": \{\s*"kind": "list(?:Indexes|Collections)"(?:,\s*"collection": "(?:[^"\\]|\\.)*")?\s*\},\s*"filter": \{\s*"kind": "field",(?:[^{}]|\{[^{}]*\})*\},\s*"expect": "(?:exists|notExists)"\s*\})'
   - id: check-expectation-raw-sql
     summary: |
       A precheck or postcheck you write by hand in a `rawSql` operation of a `migration.ts` can carry `expectation`, `{ expects: 'absent' | 'present', object }`, so a failure of it names the object. Add it where the check asks whether one object exists, then run `node migration.ts` for a migration no database has applied yet.
     detection:
-      glob: "**/migration.ts"
+      glob: '**/migration.ts'
       matches:
         - '\brawSql\(\{[\s\S]*?\b(?:precheck|postcheck):\s*\[(?:\s*\{(?:[^{}]|\{[^{}]*\})*\},)*?\s*\{[^{}]*\}'
   - id: sql-builder-insert-required-columns
     summary: |
       A SQL builder insert, `db.sql.<namespace>.<table>.insert(rows)`, must now include every column that is not nullable and has no default. Leaving one out is a type error that names the column, and so is a value typed `T | undefined` for such a column. Add a real value, narrowed to `T`.
     detection:
-      glob: "**/*.{ts,tsx,mts,cts}"
+      glob: '**/*.{ts,tsx,mts,cts}'
       matches:
         - '\.insert\('
   - id: supabase-for-role-replaces-with-role-methods
     summary: |
       `SupabaseRuntime` no longer has `queryWithRole`, `executeWithRole`, `preparedQueryWithRole` or `preparedExecuteWithRole`, and `SupabaseRuntimeImpl` no longer has `roleActivitySource`. Call `runtime.forRole(binding)` once and use its members: `runtime.queryWithRole(plan, binding, options)` becomes `runtime.forRole(binding).query(plan, options)`, `executeWithRole` becomes `forRole(binding).execute`, a prepared statement runs on the role with `statement.query(runtime.forRole(binding), params)` or `statement.execute(runtime.forRole(binding), params)`, and the role's activity source is the `activitySource` member of `forRole(binding)`. The detection matches files that call one of the removed methods.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      glob: '**/*.{ts,mts,cts,tsx,js,mjs,cjs}'
       matches:
         - '\.(?:queryWithRole|executeWithRole|preparedQueryWithRole|preparedExecuteWithRole|roleActivitySource)\('
   - id: supabase-role-types-gain-members
     summary: |
       Three public Supabase types require new members, so a test double or hand-built object typed with them stops compiling. `RoleBoundDb` and `ServiceRoleDb` gain `enums` and `nativeEnums`. `SupabaseTransactionContext` is now `PostgresTransactionContext`, so it gains `enums` and `nativeEnums` too. `SupabaseRuntime` requires `forRole(binding)`, which returns a `SupabaseRoleScope` (`query`, `execute`, the prepared-statement operations and `connection`), in place of the four removed `*WithRole` methods. Add the members to each double: take `enums` and `nativeEnums` from `postgresStatic({ contract })` of `@prisma/orm-postgres/static`, or from a role-bound client. The detection matches files that name one of these types.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: '**/*.{ts,mts,cts,tsx}'
       matches:
         - '(?<![\w$])(?:RoleBoundDb|ServiceRoleDb|SupabaseTransactionContext|SupabaseRuntime)(?![\w$])'
   - id: raw-connection-obeys-close
     summary: |
       `SqlRuntimeBase.acquireRawConnection()` now follows the close rule of `connection()`: once the runtime starts refusing new work it rejects with `DRIVER.NOT_CONNECTED` "Runtime is closed" (at once with `closeRefusal: 'at-once'`, after the runtime has been idle for a turn of the event loop with `'when-idle'`), unless you pass `{ activityParent }` of an activity that is still open; the statements and transactions run on the connection are work `close()` waits for, and a connection held between statements is not. A transaction now counts as work from its start until its commit or rollback settles, its commit fails, or its connection is released or destroyed, so `close()` waits for an open transaction on any connection and, while it waits only for transactions still open, logs `runtime.close.waiting-for-activities` with `openTransactions`, their count; it waits for each until it commits or rolls back. A subclass that shares its driver with another runtime builds each runtime with the new `ownsDriver: false` option, closes them all, then closes the driver once. The detection matches files that call `acquireRawConnection`.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx}"
+      glob: '**/*.{ts,mts,cts,tsx}'
       matches:
         - '(?<![\w$])acquireRawConnection\('
   - id: supabase-pg-takes-a-pool
     summary: |
       The `pg` option of `supabase()` takes a `pg.Pool` only. A `pg.Client` is a type error and fails at `supabase()` with `SUPABASE.CONFIG_INVALID`. Replace `pg: new Client(...)` with `pg: new Pool(...)` built from the same settings, or pass `url`. The detection matches every `supabase()` call that passes `pg`; leave a call that already passes a `pg.Pool` as it is.
     detection:
-      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      glob: '**/*.{ts,mts,cts,tsx,js,mjs,cjs}'
       matches:
         - '(?<![\w$.])supabase(?:<[^>]*>)?\(\s*\{(?:[^{}]|\{[^{}]*\})*?(?<![\w$.])pg\s*[:,}]'
 ---
@@ -183,7 +183,10 @@ import { Migration, MigrationCLI } from '@internal/postgres/migration';
 
 export default class M extends Migration {
   override describe() {
-    return { from: '<the hash in migrations/refs/head.json>', to: '<the re-emitted storageHash>' };
+    return {
+      from: '<the hash in migrations/refs/head.json>',
+      to: '<the re-emitted storageHash>',
+    };
   }
 
   override get operations() {
@@ -205,8 +208,16 @@ import removeUnusedAliasOps from '../../migrations/<the new directory>/ops.json'
 const contractSpace = contractSpaceFromJson<Contract<SqlStorage>>({
   contractJson,
   migrations: [
-    { dirName: BASELINE_DIR_NAME, metadata: baselineMetadata, ops: baselineOps },
-    { dirName: '<the new directory>', metadata: removeUnusedAliasMetadata, ops: removeUnusedAliasOps },
+    {
+      dirName: BASELINE_DIR_NAME,
+      metadata: baselineMetadata,
+      ops: baselineOps,
+    },
+    {
+      dirName: '<the new directory>',
+      metadata: removeUnusedAliasMetadata,
+      ops: removeUnusedAliasOps,
+    },
   ],
   headRef,
 });
@@ -222,7 +233,11 @@ A contract space that registers a database type, because PSL has no syntax for a
 // Before
 export const contract = defineContract({ codecLookup, dataTypeLookup }, () => ({
   types: {
-    [PGVECTOR_NATIVE_TYPE]: { kind: 'codec-instance', codecId: VECTOR_CODEC_ID, typeParams: {} },
+    [PGVECTOR_NATIVE_TYPE]: {
+      kind: 'codec-instance',
+      codecId: VECTOR_CODEC_ID,
+      typeParams: {},
+    },
   },
   models: {},
 }));
@@ -230,7 +245,11 @@ export const contract = defineContract({ codecLookup, dataTypeLookup }, () => ({
 // After
 export const contract = defineContract({ codecLookup, dataTypeLookup }, () => ({
   databaseTypes: {
-    [PGVECTOR_NATIVE_TYPE]: { kind: 'codec-instance', codecId: VECTOR_CODEC_ID, typeParams: {} },
+    [PGVECTOR_NATIVE_TYPE]: {
+      kind: 'codec-instance',
+      codecId: VECTOR_CODEC_ID,
+      typeParams: {},
+    },
   },
   models: {},
 }));
@@ -284,12 +303,34 @@ A migration planner lists each operation that changes who can read or write data
 
 ```ts
 // Before
-return { kind: 'success', plan, appliedStatements, dataLoss: [], accessWidening: [], temporaryValues: [] };
-plannerSuccess(plan, appliedStatements, { dataLoss: [], accessWidening: [], temporaryValues: [] });
+return {
+  kind: 'success',
+  plan,
+  appliedStatements,
+  dataLoss: [],
+  accessWidening: [],
+  temporaryValues: [],
+};
+plannerSuccess(plan, appliedStatements, {
+  dataLoss: [],
+  accessWidening: [],
+  temporaryValues: [],
+});
 
 // After
-return { kind: 'success', plan, appliedStatements, dataLoss: [], accessChanges: [], temporaryValues: [] };
-plannerSuccess(plan, appliedStatements, { dataLoss: [], accessChanges: [], temporaryValues: [] });
+return {
+  kind: 'success',
+  plan,
+  appliedStatements,
+  dataLoss: [],
+  accessChanges: [],
+  temporaryValues: [],
+};
+plannerSuccess(plan, appliedStatements, {
+  dataLoss: [],
+  accessChanges: [],
+  temporaryValues: [],
+});
 ```
 
 A caller of the control API's `executeDbUpdate` or `dbUpdate` renames the option `acceptAccessWidening` to `acceptAccessChanges`, and reads `accessChanges` from a `DbUpdateSuccess`.
@@ -340,7 +381,7 @@ rawSql({
       expectation: { expects: 'absent', object: 'extension "vector"' },
     },
   ],
-})
+});
 ```
 
 Leave it out of a check about data or about several objects at once, such as a check that a column holds no NULL values.
@@ -355,11 +396,11 @@ For each insert in your extension's code that stops compiling, add a real value 
 
 `SupabaseRuntime.forRole(binding)` returns a `SupabaseRoleScope`, the runtime operations under one role: `query`, `execute`, the prepared-statement operations and `connection`. Run a transaction under the role with `withTransaction(runtime.forRole(binding), fn)`.
 
-| Type | New required members |
-| --- | --- |
-| `RoleBoundDb`, `ServiceRoleDb` | `enums`, `nativeEnums` |
-| `SupabaseTransactionContext` | `enums`, `nativeEnums` (it is now `PostgresTransactionContext`) |
-| `SupabaseRuntime` | `forRole(binding)`, in place of the four `*WithRole` methods |
+| Type                           | New required members                                            |
+| ------------------------------ | --------------------------------------------------------------- |
+| `RoleBoundDb`, `ServiceRoleDb` | `enums`, `nativeEnums`                                          |
+| `SupabaseTransactionContext`   | `enums`, `nativeEnums` (it is now `PostgresTransactionContext`) |
+| `SupabaseRuntime`              | `forRole(binding)`, in place of the four `*WithRole` methods    |
 
 ```ts
 // Before

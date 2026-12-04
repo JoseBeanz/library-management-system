@@ -1,5 +1,4 @@
-
----
+***
 
 ### 📄 `CONTRIBUTIONS.md`
 
@@ -9,7 +8,8 @@
 Because this was a solo capstone project, I was responsible for the entire lifecycle of the application, from database design to production deployment.
 
 **Solo Developer (Full Stack)**
-- **Database & Backend Architecture:** 
+
+- **Database & Backend Architecture:**
   - Designed the PostgreSQL schema using Prisma, including Enums (`Role`, `BorrowStatus`, `BookingStatus`) to enforce data integrity.
   - Built the NestJS REST API, implementing full CRUD for Books and Genres.
   - Implemented JWT Authentication using Passport and bcrypt for password hashing.
@@ -27,3 +27,4 @@ Because this was a solo capstone project, I was responsible for the entire lifec
   - Wrote unit tests using Jest for the fine calculator pure function.
   - Wrote E2E tests using Supertest to verify catalog fetching and role-based access control.
   - Deployed the database to Supabase, the backend to Render, and the frontend to Vercel.
+```

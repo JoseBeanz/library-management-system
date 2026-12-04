@@ -6,7 +6,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 
-const CLIENT_FUNCTION_IN_DEFAULT = /@default\((\s*(?:uuid|cuid|ulid|nanoid)\s*\([^()]*\)\s*)\)/g;
+const CLIENT_FUNCTION_IN_DEFAULT =
+  /@default\((\s*(?:uuid|cuid|ulid|nanoid)\s*\([^()]*\)\s*)\)/g;
 // The directive rule contract emit uses, copied from isPrismaNextSchema in
 // packages/1-framework/2-authoring/psl-parser/src/schema-directive.ts; this script ships standalone.
 const PRISMA8_DIRECTIVE = /^(\s*\/\/ *use +)(prisma-8|prisma-next)( *)(?!\S)/;
@@ -24,7 +25,8 @@ function spansOf(line) {
     }
     spans.push({ text: line.slice(codeStart, index), code: true });
     let close = index + 1;
-    while (close < line.length && line[close] !== '"') close += line[close] === '\\' ? 2 : 1;
+    while (close < line.length && line[close] !== '"')
+      close += line[close] === '\\' ? 2 : 1;
     spans.push({ text: line.slice(index, close + 1), code: false });
     index = close + 1;
     codeStart = index;
@@ -53,7 +55,9 @@ function rewrite(text) {
 
 const files = process.argv.slice(2);
 if (files.length === 0) {
-  process.stderr.write('Usage: node rewrite-default-generators.mjs <schema.prisma>...\n');
+  process.stderr.write(
+    'Usage: node rewrite-default-generators.mjs <schema.prisma>...\n',
+  );
   process.exit(1);
 }
 
@@ -76,7 +80,9 @@ for (const [file, text] of texts) {
   }
   const rewritten = rewrite(text);
   if (rewritten.count === 0) {
-    process.stdout.write(`${file}: no client function in @default; left unchanged.\n`);
+    process.stdout.write(
+      `${file}: no client function in @default; left unchanged.\n`,
+    );
     continue;
   }
   writeFileSync(file, rewritten.text);

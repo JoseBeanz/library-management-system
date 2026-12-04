@@ -36,9 +36,7 @@ export class BookingsService {
     });
 
     if (conflict) {
-      throw new ConflictException(
-        'This space is already booked for that time',
-      );
+      throw new ConflictException('This space is already booked for that time');
     }
 
     return this.prisma.booking.create({

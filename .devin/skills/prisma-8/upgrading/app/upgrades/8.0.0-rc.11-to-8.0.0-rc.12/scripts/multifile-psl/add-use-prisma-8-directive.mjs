@@ -24,7 +24,9 @@ const DIRECTIVE = /^(\s*\/\/ *use +)(prisma-8|prisma-next)( *)(?!\S)/;
 async function expand(patterns) {
   const files = [];
   for (const pattern of patterns) {
-    for await (const match of glob(pattern, { exclude: ['**/node_modules/**', '**/dist/**'] })) {
+    for await (const match of glob(pattern, {
+      exclude: ['**/node_modules/**', '**/dist/**'],
+    })) {
       files.push(match);
     }
   }
@@ -44,7 +46,9 @@ function addDirective(path) {
 async function main() {
   const patterns = argv.slice(2);
   if (patterns.length === 0) {
-    stderr.write('usage: add-use-prisma-8-directive.mjs <file-or-glob> [...more]\n');
+    stderr.write(
+      'usage: add-use-prisma-8-directive.mjs <file-or-glob> [...more]\n',
+    );
     exit(1);
   }
   const files = await expand(patterns);

@@ -74,7 +74,10 @@ export class BorrowRequestsService {
     const next = dto.status;
 
     // Guard: you can only cancel a request that hasn't been borrowed yet
-    if (next === BorrowStatus.CANCELLED && req.status === BorrowStatus.BORROWED) {
+    if (
+      next === BorrowStatus.CANCELLED &&
+      req.status === BorrowStatus.BORROWED
+    ) {
       throw new BadRequestException('Cannot cancel a request already borrowed');
     }
 
@@ -104,7 +107,9 @@ export class BorrowRequestsService {
     // Returning: recompute the fine from the STORED dueDate, never the client's
     if (next === BorrowStatus.RETURNED) {
       if (!req.dueDate) {
-        throw new BadRequestException('Cannot return a request with no due date');
+        throw new BadRequestException(
+          'Cannot return a request with no due date',
+        );
       }
       const returnedAt = dto.returnDate ? new Date(dto.returnDate) : new Date();
       data.returnDate = returnedAt;

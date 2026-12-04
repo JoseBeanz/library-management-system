@@ -8,7 +8,14 @@
 // name earlier releases gave it in the database, its keys and directions such as `email_1`, and the script says so.
 // Usage: node mongo-index-names.ts [<root>]
 
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'build']);
@@ -51,14 +58,20 @@ function isUnnamedIndex(value: unknown): value is JsonObject {
 
 function defaultName(keys: unknown): string {
   return (Array.isArray(keys) ? keys : [])
-    .map((key) => (isObject(key) ? `${String(key['field'])}_${String(key['direction'])}` : ''))
+    .map((key) =>
+      isObject(key)
+        ? `${String(key['field'])}_${String(key['direction'])}`
+        : '',
+    )
     .join('_');
 }
 
 /** The index with its name, its keys in sorted order as `contract emit` writes them. */
 function named(index: JsonObject, name: string): JsonObject {
   const entries = [...Object.entries(index), ['name', name] as const];
-  return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return Object.fromEntries(
+    entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
 }
 
 /** An index's collection, keys and options, as a string: what the database tells two indexes apart by. */
@@ -93,7 +106,8 @@ function indexesOf(
   }
   for (const [key, item] of Object.entries(value)) {
     if (key === 'collection' && isObject(item)) {
-      for (const [name, entry] of Object.entries(item)) indexesOf(entry, found, name);
+      for (const [name, entry] of Object.entries(item))
+        indexesOf(entry, found, name);
     } else {
       indexesOf(item, found, collection);
     }
@@ -104,7 +118,8 @@ function indexesOf(
 type EmittedNames = Map<string, readonly string[]>;
 
 function recordEmittedNames(contract: JsonObject, emitted: EmittedNames): void {
-  const found: { readonly collection: string; readonly index: JsonObject }[] = [];
+  const found: { readonly collection: string; readonly index: JsonObject }[] =
+    [];
   indexesOf(contract, found);
   for (const { collection, index } of found) {
     const name = index['name'];
@@ -118,7 +133,12 @@ function recordEmittedNames(contract: JsonObject, emitted: EmittedNames): void {
 type NameFor = (collection: string, index: JsonObject) => string;
 
 /** The value with each unnamed index named, and the names given, in the order the JSON lists the indexes. */
-function nameIndexes(value: unknown, names: string[], nameFor: NameFor, collection = ''): unknown {
+function nameIndexes(
+  value: unknown,
+  names: string[],
+  nameFor: NameFor,
+  collection = '',
+): unknown {
   if (Array.isArray(value))
     return value.map((item) => nameIndexes(item, names, nameFor, collection));
   if (!isObject(value)) return value;
@@ -143,7 +163,8 @@ function nameIndexes(value: unknown, names: string[], nameFor: NameFor, collecti
 }
 
 function hasUnnamedIndex(contract: JsonObject): boolean {
-  const found: { readonly collection: string; readonly index: JsonObject }[] = [];
+  const found: { readonly collection: string; readonly index: JsonObject }[] =
+    [];
   indexesOf(contract, found);
   return found.some(({ index }) => !('name' in index));
 }
@@ -168,7 +189,10 @@ function serializeLike(original: string, value: unknown): string {
 const INDEX_KIND = /readonly kind: (['"])mongo-index\1;?(\n[ \t]*)?/g;
 
 /** The declarations with `readonly name` added after each index's `readonly kind`, or undefined when their indexes are not the JSON's. */
-function nameIndexTypes(declarations: string, names: readonly string[]): string | undefined {
+function nameIndexTypes(
+  declarations: string,
+  names: readonly string[],
+): string | undefined {
   const matches = [...declarations.matchAll(INDEX_KIND)];
   if (matches.length !== names.length) return undefined;
   let rewritten = '';
@@ -213,7 +237,11 @@ function migrationsParentOf(snapshotPath: string): string {
 function keysText(index: JsonObject): string {
   const keys = Array.isArray(index['keys']) ? index['keys'] : [];
   return keys
-    .map((key) => (isObject(key) ? `${String(key['field'])}: ${String(key['direction'])}` : ''))
+    .map((key) =>
+      isObject(key)
+        ? `${String(key['field'])}: ${String(key['direction'])}`
+        : '',
+    )
     .join(', ');
 }
 
@@ -248,11 +276,19 @@ function main(): number {
     start: string,
   ): { readonly folder: string; readonly names: EmittedNames } => {
     for (let folder = start; ; folder = dirname(folder)) {
-      const inFolder = emittedContracts.filter(({ path }) => path.startsWith(`${folder}${sep}`));
+      const inFolder = emittedContracts.filter(({ path }) =>
+        path.startsWith(`${folder}${sep}`),
+      );
       const projectRoot = existsSync(join(folder, 'package.json'));
-      if (inFolder.length > 0 || projectRoot || folder === root || folder === dirname(folder)) {
+      if (
+        inFolder.length > 0 ||
+        projectRoot ||
+        folder === root ||
+        folder === dirname(folder)
+      ) {
         const names: EmittedNames = new Map();
-        for (const { contract } of inFolder) recordEmittedNames(contract, names);
+        for (const { contract } of inFolder)
+          recordEmittedNames(contract, names);
         return { folder, names };
       }
     }
@@ -265,7 +301,9 @@ function main(): number {
       `${relative(root, link)}: is a symbolic link, so the script did not read it; if it holds migration snapshots, run the script on the folder it points to.`,
   );
   for (const { path, original, contract } of contracts) {
-    const project = projectNames(isSnapshot(path) ? migrationsParentOf(path) : dirname(path));
+    const project = projectNames(
+      isSnapshot(path) ? migrationsParentOf(path) : dirname(path),
+    );
     const nameFor: NameFor = (collection, index) => {
       const fallback = defaultName(index['keys']);
       const emitted = project.names.get(contentKey(collection, index)) ?? [];

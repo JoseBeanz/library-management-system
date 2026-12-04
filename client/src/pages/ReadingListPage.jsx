@@ -42,7 +42,9 @@ export default function ReadingListPage() {
               <p className="text-sm text-gray-600">by {book.author}</p>
             </div>
             <button
-              onClick={() => dispatch({ type: 'REMOVE_BOOK', payload: book.id })}
+              onClick={() =>
+                dispatch({ type: 'REMOVE_BOOK', payload: book.id })
+              }
               className="text-sm text-red-600 hover:underline"
             >
               Remove

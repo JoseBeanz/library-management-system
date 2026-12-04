@@ -38,13 +38,16 @@ const TEMPORARY_SUFFIX = '.expand-type-aliases-tmp';
 const BYTE_ORDER_MARK = '\uFEFF';
 
 function isRecord(value: unknown): value is JsonRecord {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
 
 function withoutByteOrderMark(text: string): string {
-  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+  return text.startsWith(BYTE_ORDER_MARK)
+    ? text.slice(BYTE_ORDER_MARK.length)
+    : text;
 }
 
 function parseJson(text: string): Json | undefined {
@@ -81,22 +84,46 @@ function canonicalizeJson(value: Json): string {
 
 type PathSegment = string | readonly string[];
 
-function matchesPath(path: readonly string[], pattern: readonly PathSegment[]): boolean {
+function matchesPath(
+  path: readonly string[],
+  pattern: readonly PathSegment[],
+): boolean {
   if (path.length !== pattern.length) return false;
   return pattern.every((segment, index) => {
     const value = path[index];
     if (value === undefined) return false;
     if (segment === '*') return true;
-    return typeof segment === 'string' ? value === segment : segment.includes(value);
+    return typeof segment === 'string'
+      ? value === segment
+      : segment.includes(value);
   });
 }
 
 const SQL_PRESERVED_EMPTY: readonly (readonly PathSegment[])[] = [
   ['storage', 'namespaces', '*', 'entries', 'table'],
   ['storage', 'namespaces', '*', 'entries', 'table', '*'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', ['uniques', 'indexes', 'foreignKeys']],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    ['uniques', 'indexes', 'foreignKeys'],
+  ],
   ['storage', 'namespaces', '*', 'entries', 'table', '*', 'indexes', 'unique'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', 'columns', '*', 'default', 'value'],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    'columns',
+    '*',
+    'default',
+    'value',
+  ],
 ];
 const COLUMN_DEFAULT_VALUE: readonly PathSegment[] = [
   'storage',
@@ -150,24 +177,30 @@ function isDefaultValue(value: Json): boolean {
 function isPreservedEmpty(path: readonly string[], key: string): boolean {
   if (key === 'nullable') return true;
   if (key === 'elementNullable' && path.at(-2) === 'many') return true;
-  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern))) return true;
+  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern)))
+    return true;
   if (
     path.length >= COLUMN_DEFAULT_VALUE.length &&
-    matchesPath(path.slice(0, COLUMN_DEFAULT_VALUE.length), COLUMN_DEFAULT_VALUE)
+    matchesPath(
+      path.slice(0, COLUMN_DEFAULT_VALUE.length),
+      COLUMN_DEFAULT_VALUE,
+    )
   )
     return true;
   return SQL_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern));
 }
 
 function omitDefaults(value: Json, path: readonly string[]): Json {
-  if (Array.isArray(value)) return value.map((item) => omitDefaults(item, path));
+  if (Array.isArray(value))
+    return value.map((item) => omitDefaults(item, path));
   if (!isRecord(value)) return value;
   const result: JsonRecord = {};
   for (const [key, child] of Object.entries(value)) {
     const childPath = [...path, key];
     if (key === '_generated') continue;
     if (key === 'generated' && child === false) continue;
-    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction') continue;
+    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction')
+      continue;
     if (isDefaultValue(child) && !isPreservedEmpty(childPath, key)) continue;
     result[key] = omitDefaults(child, childPath);
   }
@@ -201,11 +234,15 @@ function sortTableArrays(storage: Json): Json {
       const sortedTable: JsonRecord = { ...table };
       for (const key of ['checks', 'indexes', 'uniques']) {
         const list = table[key];
-        if (Array.isArray(list)) sortedTable[key] = [...list].sort(compareByName);
+        if (Array.isArray(list))
+          sortedTable[key] = [...list].sort(compareByName);
       }
       sortedTables[tableName] = sortedTable;
     }
-    sortedNamespaces[namespaceId] = { ...namespace, entries: { ...entries, table: sortedTables } };
+    sortedNamespaces[namespaceId] = {
+      ...namespace,
+      entries: { ...entries, table: sortedTables },
+    };
   }
   return { ...storage, namespaces: sortedNamespaces };
 }
@@ -247,7 +284,10 @@ function computeStorageHash(contract: JsonRecord): string {
   const { storageHash: _published, ...withoutHash } = storage;
   const hashed: JsonRecord = {
     schemaVersion: '1',
-    targetFamily: typeof contract['targetFamily'] === 'string' ? contract['targetFamily'] : '',
+    targetFamily:
+      typeof contract['targetFamily'] === 'string'
+        ? contract['targetFamily']
+        : '',
     target: typeof contract['target'] === 'string' ? contract['target'] : '',
     profileHash: '',
     roots: {},
@@ -264,12 +304,16 @@ function computeStorageHash(contract: JsonRecord): string {
     storage: sortTableArrays(withoutDefaults['storage'] ?? {}),
   };
   const sorted = sortKeys(withSortedStorage);
-  return isRecord(sorted) ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2)) : '';
+  return isRecord(sorted)
+    ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2))
+    : '';
 }
 
 function computeMigrationHash(metadata: JsonRecord, ops: Json): string {
   const { migrationHash: _migrationHash, ...withoutHash } = metadata;
-  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(sha256);
+  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(
+    sha256,
+  );
   return sha256(canonicalizeJson(parts));
 }
 
@@ -299,7 +343,9 @@ function isFile(path: string): boolean {
 
 /** A file, or a link to one: the script reads and writes through links to files. */
 function isFileEntry(dir: string, entry: Dirent): boolean {
-  return entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)));
+  return (
+    entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)))
+  );
 }
 
 /** A file the script reads, by the path it was reached through: its own path rather than a link's. */
@@ -329,8 +375,12 @@ function listFiles(root: string): ProjectFiles {
         leftovers.push(path);
         continue;
       }
-      if (entry.isDirectory() || (entry.isSymbolicLink() && isDirectory(path))) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.')) visit(path);
+      if (
+        entry.isDirectory() ||
+        (entry.isSymbolicLink() && isDirectory(path))
+      ) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.'))
+          visit(path);
         continue;
       }
       if (!isFileEntry(dir, entry)) continue;
@@ -344,12 +394,19 @@ function listFiles(root: string): ProjectFiles {
   visit(root);
   const files = [...found.values()];
   const named = (test: (file: FoundFile, name: string) => boolean): string[] =>
-    files.filter((file) => test(file, basename(file.path))).map((file) => file.path);
+    files
+      .filter((file) => test(file, basename(file.path)))
+      .map((file) => file.path);
   return {
     json: named((_file, name) => name.endsWith('.json')),
     migrationJson: named((_file, name) => name === 'migration.json'),
-    refs: named((file, name) => name.endsWith('.json') && basename(dirname(file.path)) === 'refs'),
-    migrationTs: named((file, name) => name === 'migration.ts' && file.inMigrationPackage),
+    refs: named(
+      (file, name) =>
+        name.endsWith('.json') && basename(dirname(file.path)) === 'refs',
+    ),
+    migrationTs: named(
+      (file, name) => name === 'migration.ts' && file.inMigrationPackage,
+    ),
     leftovers,
   };
 }
@@ -363,7 +420,10 @@ function isSnapshotContract(path: string): boolean {
   );
 }
 
-function replaceQuotedHashes(text: string, hashes: ReadonlyMap<string, string>): string {
+function replaceQuotedHashes(
+  text: string,
+  hashes: ReadonlyMap<string, string>,
+): string {
   return text.replace(/"([0-9a-f]{64})"/g, (match: string, hash: string) => {
     const next = hashes.get(hash);
     return next === undefined ? match : `"${next}"`;
@@ -379,8 +439,14 @@ function readDirectory(dir: string): Map<string, string> {
   return files;
 }
 
-function sameFiles(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
-  return a.size === b.size && [...a].every(([name, content]) => b.get(name) === content);
+function sameFiles(
+  a: ReadonlyMap<string, string>,
+  b: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([name, content]) => b.get(name) === content)
+  );
 }
 
 function temporaryPath(path: string): string {
@@ -389,7 +455,8 @@ function temporaryPath(path: string): string {
 
 function writeWithModeOf(path: string, text: string, modeSource: string): void {
   writeFileSync(path, text);
-  if (existsSync(modeSource)) chmodSync(path, statSync(modeSource).mode & 0o7777);
+  if (existsSync(modeSource))
+    chmodSync(path, statSync(modeSource).mode & 0o7777);
 }
 
 function writeFile(path: string, text: string): void {
@@ -399,7 +466,11 @@ function writeFile(path: string, text: string): void {
   renameSync(temporary, target);
 }
 
-function writeDirectory(dir: string, files: ReadonlyMap<string, string>, sourceDir: string): void {
+function writeDirectory(
+  dir: string,
+  files: ReadonlyMap<string, string>,
+  sourceDir: string,
+): void {
   const temporary = temporaryPath(dir);
   mkdirSync(temporary);
   for (const [name, text] of files)
@@ -434,7 +505,9 @@ interface Rewrite {
 
 function nonEmptyParams(entry: JsonRecord): JsonRecord | undefined {
   const params = entry['typeParams'];
-  return isRecord(params) && Object.keys(params).length > 0 ? params : undefined;
+  return isRecord(params) && Object.keys(params).length > 0
+    ? params
+    : undefined;
 }
 
 /** The column with its `typeRef` replaced, in place, by the referenced entry's params. */
@@ -470,10 +543,14 @@ function rewriteContract(contract: JsonRecord, space: SpaceKind): Rewrite {
   const problems: string[] = [];
   let changed = false;
   const namespaces = storage['namespaces'];
-  for (const namespace of isRecord(namespaces) ? Object.values(namespaces) : []) {
+  for (const namespace of isRecord(namespaces)
+    ? Object.values(namespaces)
+    : []) {
     const entries = isRecord(namespace) ? namespace['entries'] : undefined;
     const tables = isRecord(entries) ? entries['table'] : undefined;
-    for (const [tableName, table] of isRecord(tables) ? Object.entries(tables) : []) {
+    for (const [tableName, table] of isRecord(tables)
+      ? Object.entries(tables)
+      : []) {
       const columns = isRecord(table) ? table['columns'] : undefined;
       if (!isRecord(columns)) continue;
       for (const [columnName, column] of Object.entries(columns)) {
@@ -492,7 +569,10 @@ function rewriteContract(contract: JsonRecord, space: SpaceKind): Rewrite {
           problems.push(`${where} stores both typeRef and typeParams`);
           continue;
         }
-        if (column['codecId'] !== entry['codecId'] || column['dataType'] !== entry['dataType']) {
+        if (
+          column['codecId'] !== entry['codecId'] ||
+          column['dataType'] !== entry['dataType']
+        ) {
           problems.push(
             `${where} has ${describeType(column)}, but its type alias ${alias} has ${describeType(entry)}`,
           );
@@ -503,9 +583,12 @@ function rewriteContract(contract: JsonRecord, space: SpaceKind): Rewrite {
       }
     }
   }
-  const removed = new Set(space === 'app' ? Object.keys(types) : expanded.keys());
+  const removed = new Set(
+    space === 'app' ? Object.keys(types) : expanded.keys(),
+  );
   for (const alias of removed) delete types[alias];
-  if (removed.size > 0 && Object.keys(types).length === 0) delete storage['types'];
+  if (removed.size > 0 && Object.keys(types).length === 0)
+    delete storage['types'];
   const kept = Object.keys(types).sort(compareCodeUnits);
   return {
     contract: copy,
@@ -519,7 +602,8 @@ function rewriteContract(contract: JsonRecord, space: SpaceKind): Rewrite {
 
 function withStorageHash(contract: JsonRecord, hash: string): JsonRecord {
   const storage = contract['storage'];
-  if (!isRecord(storage) || typeof storage['storageHash'] !== 'string') return contract;
+  if (!isRecord(storage) || typeof storage['storageHash'] !== 'string')
+    return contract;
   return { ...contract, storage: { ...storage, storageHash: hash } };
 }
 
@@ -528,14 +612,21 @@ function lineEndingOf(text: string): string {
 }
 
 /** The contract written the way the file held it: a snapshot's canonical line, or indented JSON, with the file's byte order mark and line ending. */
-function writtenForm(contract: JsonRecord, original: JsonRecord, text: string): string {
+function writtenForm(
+  contract: JsonRecord,
+  original: JsonRecord,
+  text: string,
+): string {
   const mark = text.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
   const body = withoutByteOrderMark(text);
   const lineEnding = lineEndingOf(body);
   const finalNewline = body.endsWith('\n') ? lineEnding : '';
   if (body === `${canonicalizeJson(original)}${finalNewline}`)
     return `${mark}${canonicalizeJson(contract)}${finalNewline}`;
-  const indented = JSON.stringify(contract, null, 2).replaceAll('\n', lineEnding);
+  const indented = JSON.stringify(contract, null, 2).replaceAll(
+    '\n',
+    lineEnding,
+  );
   return `${mark}${indented}${finalNewline}`;
 }
 
@@ -592,7 +683,10 @@ function scanBlocks(text: string): Block[] {
   return blocks;
 }
 
-function innermostBlock(blocks: readonly Block[], position: number): Block | undefined {
+function innermostBlock(
+  blocks: readonly Block[],
+  position: number,
+): Block | undefined {
   let found: Block | undefined;
   for (const block of blocks)
     if (
@@ -624,7 +718,9 @@ function storageTypesBlock(blocks: readonly Block[]): Block | undefined {
     (block) =>
       block.label === 'types' &&
       block.parent !== undefined &&
-      childBlocks(blocks, block.parent).some((sibling) => sibling.label === 'namespaces'),
+      childBlocks(blocks, block.parent).some(
+        (sibling) => sibling.label === 'namespaces',
+      ),
   );
 }
 
@@ -670,7 +766,11 @@ function topLevelMembers(literal: string): string[] {
 }
 
 /** The `readonly typeParams` member, laid out as the emitter's formatter lays it out at `indent`. */
-function typeParamsMember(literal: string, indent: string, lineEnding: string): string {
+function typeParamsMember(
+  literal: string,
+  indent: string,
+  lineEnding: string,
+): string {
   const lines = literal.split('\n');
   const head = `${indent}readonly typeParams: `;
   if (lines.length > 1) {
@@ -682,7 +782,9 @@ function typeParamsMember(literal: string, indent: string, lineEnding: string): 
   }
   const single = `${head}${literal};`;
   if (single.length <= DTS_LINE_WIDTH) return single;
-  const members = topLevelMembers(literal).map((member) => `${indent}  ${member};`);
+  const members = topLevelMembers(literal).map(
+    (member) => `${indent}  ${member};`,
+  );
   return `${head}{${lineEnding}${members.join(lineEnding)}${lineEnding}${indent}};`;
 }
 
@@ -692,8 +794,12 @@ function entryParamsLiteral(
   blocks: readonly Block[],
   entry: Block,
 ): string | undefined {
-  const params = childBlocks(blocks, entry).find((block) => block.label === 'typeParams');
-  return params === undefined ? undefined : text.slice(params.start, params.end + 1);
+  const params = childBlocks(blocks, entry).find(
+    (block) => block.label === 'typeParams',
+  );
+  return params === undefined
+    ? undefined
+    : text.slice(params.start, params.end + 1);
 }
 
 function jsonParamsLiteral(params: JsonRecord): string {
@@ -719,7 +825,8 @@ function rewriteDts(
   const lineEnding = lineEndingOf(text);
   const blocks = scanBlocks(text);
   const typesBlock = storageTypesBlock(blocks);
-  const entryBlocks = typesBlock === undefined ? [] : childBlocks(blocks, typesBlock);
+  const entryBlocks =
+    typesBlock === undefined ? [] : childBlocks(blocks, typesBlock);
   const literals = new Map<string, string>();
   for (const [alias, entry] of expanded) {
     const params = nonEmptyParams(entry);
@@ -727,15 +834,19 @@ function rewriteDts(
     const block = entryBlocks.find((candidate) => candidate.label === alias);
     literals.set(
       alias,
-      (block === undefined ? undefined : entryParamsLiteral(text, blocks, block)) ??
-        jsonParamsLiteral(params),
+      (block === undefined
+        ? undefined
+        : entryParamsLiteral(text, blocks, block)) ?? jsonParamsLiteral(params),
     );
   }
   const edits: Edit[] = [];
-  for (const match of text.matchAll(/readonly typeRef:\s*(?:'([^']*)'|"([^"]*)")\s*;?/g)) {
+  for (const match of text.matchAll(
+    /readonly typeRef:\s*(?:'([^']*)'|"([^"]*)")\s*;?/g,
+  )) {
     const alias = match[1] ?? match[2] ?? '';
     const column = innermostBlock(blocks, match.index);
-    if (column === undefined || !isColumnBlock(column) || !expanded.has(alias)) continue;
+    if (column === undefined || !isColumnBlock(column) || !expanded.has(alias))
+      continue;
     const start = lineStart(text, match.index);
     const literal = literals.get(alias);
     if (literal === undefined) {
@@ -746,12 +857,18 @@ function rewriteDts(
       edits.push({
         start,
         end: match.index + match[0].length,
-        text: typeParamsMember(literal, indentOf(text, match.index), lineEnding),
+        text: typeParamsMember(
+          literal,
+          indentOf(text, match.index),
+          lineEnding,
+        ),
       });
     }
   }
   if (typesBlock !== undefined) {
-    const removed = entryBlocks.filter((block) => removedEntries.has(block.label));
+    const removed = entryBlocks.filter((block) =>
+      removedEntries.has(block.label),
+    );
     if (removed.length > 0 && removed.length === entryBlocks.length) {
       edits.push({
         start: lineStart(text, typesBlock.start),
@@ -760,7 +877,11 @@ function rewriteDts(
       });
     } else {
       for (const block of removed)
-        edits.push({ start: lineStart(text, block.start), end: memberEnd(text, block), text: '' });
+        edits.push({
+          start: lineStart(text, block.start),
+          end: memberEnd(text, block),
+          text: '',
+        });
     }
   }
   let result = text;
@@ -769,7 +890,10 @@ function rewriteDts(
   return replaceHashTokens(result, hashes);
 }
 
-function replaceHashTokens(text: string, hashes: ReadonlyMap<string, string>): string {
+function replaceHashTokens(
+  text: string,
+  hashes: ReadonlyMap<string, string>,
+): string {
   return text.replace(
     /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g,
     (hash: string) => hashes.get(hash) ?? hash,
@@ -811,12 +935,17 @@ function hashReferences(files: ProjectFiles): HashReference[] {
     if (!isRecord(metadata)) continue;
     const from = metadata['from'];
     const to = metadata['to'];
-    const hashes = [from, to].filter((hash): hash is string => typeof hash === 'string');
+    const hashes = [from, to].filter(
+      (hash): hash is string => typeof hash === 'string',
+    );
     references.push({
       path: dirname(path),
       space: spaceOfDirectory(dirname(dirname(path))),
       hashes,
-      edge: typeof from === 'string' && typeof to === 'string' ? { from, to } : undefined,
+      edge:
+        typeof from === 'string' && typeof to === 'string'
+          ? { from, to }
+          : undefined,
     });
   }
   for (const path of files.refs) {
@@ -840,7 +969,11 @@ function spaceOfMigrationsDirectory(dir: string): SpaceKind {
 }
 
 /** The space of a contract that no ref or migration names: unknown for a snapshot, as every space shares the snapshot store; for an emitted contract, that of the nearest `migrations` directory above it, or the app's when there is none. */
-function spaceByLayout(path: string, snapshot: boolean, root: string): SpaceKind {
+function spaceByLayout(
+  path: string,
+  snapshot: boolean,
+  root: string,
+): SpaceKind {
   if (snapshot) return 'unknown';
   for (let dir = dirname(path); ; dir = dirname(dir)) {
     const migrations = join(dir, 'migrations');
@@ -858,10 +991,15 @@ function summary(
   removed: readonly (readonly [string, readonly string[]])[],
   kept: readonly (readonly [string, readonly string[]])[],
 ): readonly string[] {
-  if (contractsFound === 0) return [`No SQL contract was found under ${root}; nothing changed.`];
+  if (contractsFound === 0)
+    return [`No SQL contract was found under ${root}; nothing changed.`];
   if (files === 0 && directories === 0)
     return ['No contract stores a type alias; nothing changed.'];
-  const renamed = count(directories, 'snapshot directory', 'snapshot directories');
+  const renamed = count(
+    directories,
+    'snapshot directory',
+    'snapshot directories',
+  );
   const changes = `Rewrote ${count(files, 'file', 'files')} and renamed ${renamed}.`;
   const listed = (entries: readonly (readonly [string, readonly string[]])[]) =>
     entries.map(([path, names]) => `  ${path}: ${names.join(', ')}`);
@@ -874,7 +1012,9 @@ function summary(
             .sort(([a], [b]) => compareCodeUnits(a, b))
             .map(([oldHash, newHash]) => `  ${oldHash} -> ${newHash}`),
         ]),
-    ...(removed.length === 0 ? [] : ['Removed storage.types entries:', ...listed(removed)]),
+    ...(removed.length === 0
+      ? []
+      : ['Removed storage.types entries:', ...listed(removed)]),
     ...(kept.length === 0
       ? []
       : [
@@ -915,7 +1055,10 @@ function readOps(migrationDir: string): MigrationOps {
 
 /** Whether the operations hold one of class `data`, the one kind that lets a migration go from a snapshot to itself. The migration checker's rule (`checkIntegrity` in `@internal/migration-tools`). */
 function hasDataOperation(ops: Json | undefined): boolean {
-  return Array.isArray(ops) && ops.some((op) => isRecord(op) && op['operationClass'] === 'data');
+  return (
+    Array.isArray(ops) &&
+    ops.some((op) => isRecord(op) && op['operationClass'] === 'data')
+  );
 }
 
 /**
@@ -926,9 +1069,14 @@ function mergedSnapshots(
   plans: readonly ContractPlan[],
   references: readonly HashReference[],
   display: (path: string) => string,
-): { readonly lines: readonly string[]; readonly directories: ReadonlySet<string> } {
+): {
+  readonly lines: readonly string[];
+  readonly directories: ReadonlySet<string>;
+} {
   const planned = new Map(plans.map((plan) => [plan.path, plan.newHash]));
-  const referenced = new Set(references.flatMap((reference) => reference.hashes));
+  const referenced = new Set(
+    references.flatMap((reference) => reference.hashes),
+  );
   const stores = new Map<string, Map<string, Set<string>>>();
   for (const path of files.json) {
     if (!isSnapshotContract(path)) continue;
@@ -963,7 +1111,10 @@ function mergedSnapshots(
         }
         if (hasDataOperation(ops.ops)) continue;
         const orphaned = [edge.from, edge.to].filter(
-          (hash) => !references.some((other) => other.path !== path && other.hashes.includes(hash)),
+          (hash) =>
+            !references.some(
+              (other) => other.path !== path && other.hashes.includes(hash),
+            ),
         );
         const snapshots = orphaned.map((hash) => display(join(store, hash)));
         const toDelete =
@@ -981,13 +1132,21 @@ function mergedSnapshots(
 
 const JSON_FILES_THAT_MUST_PARSE = new Set(['contract.json', 'migration.json']);
 
-function parseRoot(args: readonly string[]): { readonly root: string; readonly errors: string[] } {
-  const errors = args.filter((arg) => arg.startsWith('-')).map((arg) => `${arg}: unknown option`);
+function parseRoot(args: readonly string[]): {
+  readonly root: string;
+  readonly errors: string[];
+} {
+  const errors = args
+    .filter((arg) => arg.startsWith('-'))
+    .map((arg) => `${arg}: unknown option`);
   const positional = args.filter((arg) => !arg.startsWith('-'));
-  if (positional.length > 1) errors.push(`expected one project root, got ${positional.length}`);
+  if (positional.length > 1)
+    errors.push(`expected one project root, got ${positional.length}`);
   const root = resolve(positional[0] ?? process.cwd());
-  if (errors.length === 0 && !isDirectory(root)) errors.push(`${root}: not a directory`);
-  if (errors.length > 0) errors.push('Usage: node expand-type-aliases.ts [project-root]');
+  if (errors.length === 0 && !isDirectory(root))
+    errors.push(`${root}: not a directory`);
+  if (errors.length > 0)
+    errors.push('Usage: node expand-type-aliases.ts [project-root]');
   return { root, errors };
 }
 
@@ -1002,14 +1161,22 @@ function main({
     process.stderr.write(`${errors.join('\n')}\n`);
     return 1;
   }
-  const display = (path: string): string => relative(root, path).split(sep).join('/');
+  const display = (path: string): string =>
+    relative(root, path).split(sep).join('/');
   const files = listFiles(root);
   const references = hashReferences(files);
   const spacesByHash = new Map<string, Set<SpaceKind>>();
   for (const reference of references)
     for (const hash of reference.hashes)
-      spacesByHash.set(hash, new Set([...(spacesByHash.get(hash) ?? []), reference.space]));
-  const spaceOf = (path: string, snapshot: boolean, hash: string): SpaceKind => {
+      spacesByHash.set(
+        hash,
+        new Set([...(spacesByHash.get(hash) ?? []), reference.space]),
+      );
+  const spaceOf = (
+    path: string,
+    snapshot: boolean,
+    hash: string,
+  ): SpaceKind => {
     const spaces = spacesByHash.get(hash);
     if (spaces?.has('extension')) return 'extension';
     if (spaces?.has('app')) return 'app';
@@ -1024,7 +1191,8 @@ function main({
     const contract = parseJson(text);
     if (
       contract === undefined &&
-      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) || files.refs.includes(path))
+      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) ||
+        files.refs.includes(path))
     ) {
       stops.push(`${display(path)}: not valid JSON`);
       continue;
@@ -1039,11 +1207,18 @@ function main({
     contractsFound++;
     const snapshot = isSnapshotContract(path);
     const stored = contract['storage']['storageHash'];
-    const oldHash = snapshot ? basename(dirname(path)) : typeof stored === 'string' ? stored : '';
+    const oldHash = snapshot
+      ? basename(dirname(path))
+      : typeof stored === 'string'
+        ? stored
+        : '';
     const rewrite = rewriteContract(contract, spaceOf(path, snapshot, oldHash));
     if (!rewrite.changed) continue;
     const computed = computeStorageHash(contract);
-    if (computed !== oldHash || (typeof stored === 'string' && stored !== oldHash)) {
+    if (
+      computed !== oldHash ||
+      (typeof stored === 'string' && stored !== oldHash)
+    ) {
       stops.push(
         `${display(path)}: the stored storage hash ${oldHash} does not match the contract's content, which hashes to ${computed}; restore the file from version control, or re-emit it, and run the script again`,
       );
@@ -1062,7 +1237,11 @@ function main({
       snapshot,
       oldHash,
       newHash,
-      content: writtenForm(withStorageHash(rewrite.contract, newHash), contract, text),
+      content: writtenForm(
+        withStorageHash(rewrite.contract, newHash),
+        contract,
+        text,
+      ),
       expanded: rewrite.expanded,
       removed: rewrite.removed,
       kept: rewrite.kept,
@@ -1070,7 +1249,9 @@ function main({
   }
 
   const hashes = new Map<string, string>();
-  for (const plan of [...plans].sort((a, b) => Number(b.snapshot) - Number(a.snapshot)))
+  for (const plan of [...plans].sort(
+    (a, b) => Number(b.snapshot) - Number(a.snapshot),
+  ))
     if (plan.oldHash !== plan.newHash && !hashes.has(plan.oldHash))
       hashes.set(plan.oldHash, plan.newHash);
   const merged = mergedSnapshots(files, plans, references, display);
@@ -1091,13 +1272,19 @@ function main({
       : `${plan.path.slice(0, -'.json'.length)}.d.ts`;
     const dtsHashes = new Map([...hashes, [plan.oldHash, plan.newHash]]);
     const dts = existsSync(dtsPath)
-      ? rewriteDts(readFileSync(dtsPath, 'utf8'), plan.expanded, plan.removed, dtsHashes)
+      ? rewriteDts(
+          readFileSync(dtsPath, 'utf8'),
+          plan.expanded,
+          plan.removed,
+          dtsHashes,
+        )
       : undefined;
     const writtenPath = plan.snapshot
       ? join(dirname(dirname(plan.path)), plan.newHash, 'contract.json')
       : plan.path;
     if (plan.kept.length > 0) kept.push([display(writtenPath), plan.kept]);
-    if (plan.removed.size > 0) removedEntries.push([display(writtenPath), [...plan.removed]]);
+    if (plan.removed.size > 0)
+      removedEntries.push([display(writtenPath), [...plan.removed]]);
     if (!plan.snapshot) {
       if (dts !== undefined) referenceWrites.set(dtsPath, dts);
       contractWrites.set(plan.path, plan.content);
@@ -1118,7 +1305,9 @@ function main({
     const planned = newDirectories.get(newDir);
     if (planned !== undefined && !sameFiles(planned, content)) {
       if (!merged.directories.has(newDir))
-        stops.push(`${display(newDir)}: snapshot directory already exists with different content`);
+        stops.push(
+          `${display(newDir)}: snapshot directory already exists with different content`,
+        );
       continue;
     }
     newDirectories.set(newDir, content);
@@ -1128,7 +1317,10 @@ function main({
     if (sourceDirectories.has(dir) || !existsSync(dir)) continue;
     if (merged.directories.has(dir) || sameFiles(readDirectory(dir), content))
       newDirectories.delete(dir);
-    else stops.push(`${display(dir)}: snapshot directory already exists with different content`);
+    else
+      stops.push(
+        `${display(dir)}: snapshot directory already exists with different content`,
+      );
   }
 
   for (const path of files.migrationJson) {
@@ -1137,7 +1329,8 @@ function main({
     if (!isRecord(metadata)) continue;
     const from = metadata['from'];
     const to = metadata['to'];
-    const nextFrom = typeof from === 'string' ? (hashes.get(from) ?? from) : from;
+    const nextFrom =
+      typeof from === 'string' ? (hashes.get(from) ?? from) : from;
     const nextTo = typeof to === 'string' ? (hashes.get(to) ?? to) : to;
     if (nextFrom === from && nextTo === to) continue;
     const { path: opsPath, ops, unreadable } = readOps(dirname(path));
@@ -1153,7 +1346,10 @@ function main({
       nextFrom !== undefined &&
       nextTo !== undefined
     ) {
-      const migrationHash = computeMigrationHash({ ...metadata, from: nextFrom, to: nextTo }, ops);
+      const migrationHash = computeMigrationHash(
+        { ...metadata, from: nextFrom, to: nextTo },
+        ops,
+      );
       next = next.replace(`"${oldMigrationHash}"`, `"${migrationHash}"`);
     }
     referenceWrites.set(path, next);
@@ -1175,7 +1371,8 @@ function main({
   }
 
   try {
-    for (const path of files.leftovers) rmSync(path, { recursive: true, force: true });
+    for (const path of files.leftovers)
+      rmSync(path, { recursive: true, force: true });
     for (const [dir, content] of newDirectories)
       writeDirectory(dir, content, directorySources.get(dir) ?? dir);
     for (const [path, text] of snapshotRewrites) writeFile(path, text);
@@ -1189,7 +1386,8 @@ function main({
     );
     return 1;
   }
-  const rewrittenFiles = snapshotRewrites.length + referenceWrites.size + contractWrites.size;
+  const rewrittenFiles =
+    snapshotRewrites.length + referenceWrites.size + contractWrites.size;
   const lines = summary(
     root,
     contractsFound,

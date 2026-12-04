@@ -38,7 +38,9 @@ export default function Navbar() {
           </button>
         ) : (
           <>
-            <Link to="/login" className="text-gray-700 no-underline">Log in</Link>
+            <Link to="/login" className="text-gray-700 no-underline">
+              Log in
+            </Link>
             <Link
               to="/register"
               className="rounded-md bg-indigo-600 px-3 py-1.5 text-white no-underline"

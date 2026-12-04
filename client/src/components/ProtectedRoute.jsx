@@ -26,7 +26,8 @@ export default function RegisterPage() {
       navigate('/');
     } catch (err) {
       setError(
-        err.response?.data?.message ?? 'Registration failed. Try a different email.',
+        err.response?.data?.message ??
+          'Registration failed. Try a different email.',
       );
     } finally {
       setLoading(false);
@@ -35,7 +36,9 @@ export default function RegisterPage() {
 
   return (
     <div className="max-w-md mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Create an account</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-6">
+        Create an account
+      </h1>
       <form onSubmit={handleSubmit} className="space-y-4">
         {['name', 'email', 'password'].map((field) => (
           <div key={field}>
@@ -43,7 +46,13 @@ export default function RegisterPage() {
               {field}
             </label>
             <input
-              type={field === 'password' ? 'password' : field === 'email' ? 'email' : 'text'}
+              type={
+                field === 'password'
+                  ? 'password'
+                  : field === 'email'
+                    ? 'email'
+                    : 'text'
+              }
               name={field}
               value={formData[field]}
               onChange={handleChange}

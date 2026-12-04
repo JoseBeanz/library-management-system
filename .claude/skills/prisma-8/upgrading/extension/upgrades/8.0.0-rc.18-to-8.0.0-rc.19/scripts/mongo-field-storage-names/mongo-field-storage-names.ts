@@ -54,7 +54,8 @@ function listJsonFiles(root: string): string[] {
         continue;
       }
       if (isDirectory(path)) {
-        if (!SKIPPED_DIRECTORIES.has(entry) && !entry.startsWith('.')) visit(path);
+        if (!SKIPPED_DIRECTORIES.has(entry) && !entry.startsWith('.'))
+          visit(path);
         continue;
       }
       if (!entry.endsWith('.json') || !isFile(path)) continue;
@@ -66,13 +67,21 @@ function listJsonFiles(root: string): string[] {
   return [...found.values()];
 }
 
-function parseRoot(args: readonly string[]): { readonly root: string; readonly errors: string[] } {
-  const errors = args.filter((arg) => arg.startsWith('-')).map((arg) => `${arg}: unknown option`);
+function parseRoot(args: readonly string[]): {
+  readonly root: string;
+  readonly errors: string[];
+} {
+  const errors = args
+    .filter((arg) => arg.startsWith('-'))
+    .map((arg) => `${arg}: unknown option`);
   const positional = args.filter((arg) => !arg.startsWith('-'));
-  if (positional.length > 1) errors.push(`expected one project root, got ${positional.length}`);
+  if (positional.length > 1)
+    errors.push(`expected one project root, got ${positional.length}`);
   const root = resolve(positional[0] ?? process.cwd());
-  if (errors.length === 0 && !isDirectory(root)) errors.push(`${root}: not a directory`);
-  if (errors.length > 0) errors.push('Usage: node mongo-field-storage-names.ts [project-root]');
+  if (errors.length === 0 && !isDirectory(root))
+    errors.push(`${root}: not a directory`);
+  if (errors.length > 0)
+    errors.push('Usage: node mongo-field-storage-names.ts [project-root]');
   return { root, errors };
 }
 
@@ -81,15 +90,19 @@ function modelsOf(contract: JsonObject): [string, JsonObject][] {
   if (!isObject(domain) || !isObject(domain['namespaces'])) return [];
   return Object.values(domain['namespaces']).flatMap((namespace) =>
     isObject(namespace) && isObject(namespace['models'])
-      ? Object.entries(namespace['models']).filter((entry): entry is [string, JsonObject] =>
-          isObject(entry[1]),
+      ? Object.entries(namespace['models']).filter(
+          (entry): entry is [string, JsonObject] => isObject(entry[1]),
         )
       : [],
   );
 }
 
 function needsStorageFields(model: JsonObject): boolean {
-  return isObject(model['fields']) && isObject(model['storage']) && !('fields' in model['storage']);
+  return (
+    isObject(model['fields']) &&
+    isObject(model['storage']) &&
+    !('fields' in model['storage'])
+  );
 }
 
 function withStorageFields(model: JsonObject): JsonObject {
@@ -108,16 +121,22 @@ function withStorageFields(model: JsonObject): JsonObject {
   return { ...model, storage: rewritten };
 }
 
-function rewriteContract(contract: JsonObject, modelNames: ReadonlySet<string>): JsonObject {
+function rewriteContract(
+  contract: JsonObject,
+  modelNames: ReadonlySet<string>,
+): JsonObject {
   const domain = contract['domain'];
   if (!isObject(domain) || !isObject(domain['namespaces'])) return contract;
   const namespaces = Object.fromEntries(
     Object.entries(domain['namespaces']).map(([id, namespace]) => {
-      if (!isObject(namespace) || !isObject(namespace['models'])) return [id, namespace];
+      if (!isObject(namespace) || !isObject(namespace['models']))
+        return [id, namespace];
       const models = Object.fromEntries(
         Object.entries(namespace['models']).map(([name, model]) => [
           name,
-          isObject(model) && modelNames.has(name) ? withStorageFields(model) : model,
+          isObject(model) && modelNames.has(name)
+            ? withStorageFields(model)
+            : model,
         ]),
       );
       return [id, { ...namespace, models }];
@@ -154,10 +173,14 @@ function typeKey(name: string, quote: string): string {
   return /^[A-Za-z_$][\w$]*$/.test(name) ? name : `${quote}${name}${quote}`;
 }
 
-function storageFieldsType(fieldNames: readonly string[], quote: string): string {
+function storageFieldsType(
+  fieldNames: readonly string[],
+  quote: string,
+): string {
   if (fieldNames.length === 0) return 'readonly fields: Record<string, never>';
   const entries = fieldNames.map(
-    (name) => `readonly ${typeKey(name, quote)}: { readonly field: ${quote}${name}${quote} }`,
+    (name) =>
+      `readonly ${typeKey(name, quote)}: { readonly field: ${quote}${name}${quote} }`,
   );
   return `readonly fields: { ${entries.join('; ')} }`;
 }
@@ -188,7 +211,10 @@ function rewriteModelType(
   fieldNames: readonly string[],
 ): string | undefined {
   const quote = declarations.includes("readonly collection: '") ? "'" : '"';
-  const header = new RegExp(`readonly (?:${modelName}|'${modelName}'|"${modelName}"):\\s*\\{`, 'g');
+  const header = new RegExp(
+    `readonly (?:${modelName}|'${modelName}'|"${modelName}"):\\s*\\{`,
+    'g',
+  );
   for (const match of declarations.matchAll(header)) {
     const open = match.index + match[0].length - 1;
     const close = matchingBrace(declarations, open);
@@ -209,13 +235,17 @@ function rewriteModelType(
         .trim()
         .replace(/;$/, '');
       const members = inner.length === 0 ? [] : [inner];
-      const collectionEnd = inner.match(/^readonly collection:\s*(['"])[^'"]*\1/)?.[0];
+      const collectionEnd = inner.match(
+        /^readonly collection:\s*(['"])[^'"]*\1/,
+      )?.[0];
       const rewritten =
         collectionEnd === undefined
           ? [fields, ...members]
-          : [collectionEnd, fields, inner.slice(collectionEnd.length).replace(/^;\s*/, '')].filter(
-              (member) => member.length > 0,
-            );
+          : [
+              collectionEnd,
+              fields,
+              inner.slice(collectionEnd.length).replace(/^;\s*/, ''),
+            ].filter((member) => member.length > 0);
       return `${declarations.slice(0, typeStart)}{ ${rewritten.join('; ')} }${declarations.slice(typeEnd + 1)}`;
     }
   }
@@ -253,11 +283,16 @@ function main({
     }
     if (!isObject(contract) || contract['targetFamily'] !== 'mongo') continue;
     mongoContracts++;
-    const oldModels = modelsOf(contract).filter(([, model]) => needsStorageFields(model));
+    const oldModels = modelsOf(contract).filter(([, model]) =>
+      needsStorageFields(model),
+    );
     if (oldModels.length === 0) continue;
     const original = readFileSync(path, 'utf8');
     const modelNames = new Set(oldModels.map(([name]) => name));
-    writeFile(path, serializeLike(original, rewriteContract(contract, modelNames)));
+    writeFile(
+      path,
+      serializeLike(original, rewriteContract(contract, modelNames)),
+    );
     changed.push(relative(root, path));
 
     const declarationsPath = `${path.slice(0, -'.json'.length)}.d.ts`;
@@ -269,7 +304,9 @@ function main({
     }
     let rewritten = declarations;
     for (const [name, model] of oldModels) {
-      const fields = isObject(model['fields']) ? Object.keys(model['fields']) : [];
+      const fields = isObject(model['fields'])
+        ? Object.keys(model['fields'])
+        : [];
       const next = rewriteModelType(rewritten, name, fields);
       if (next === undefined) {
         warnings.push(
@@ -287,7 +324,9 @@ function main({
 
   for (const warning of warnings) process.stderr.write(`${warning}\n`);
   if (mongoContracts === 0) {
-    process.stdout.write('No MongoDB contract found under the project root; nothing changed.\n');
+    process.stdout.write(
+      'No MongoDB contract found under the project root; nothing changed.\n',
+    );
     return 0;
   }
   if (changed.length === 0) {
@@ -297,7 +336,9 @@ function main({
     return 0;
   }
   for (const path of changed) process.stdout.write(`${path}\n`);
-  process.stdout.write(`Rewrote ${changed.length} file${changed.length === 1 ? '' : 's'}.\n`);
+  process.stdout.write(
+    `Rewrote ${changed.length} file${changed.length === 1 ? '' : 's'}.\n`,
+  );
   return warnings.length > 0 ? 1 : 0;
 }
 

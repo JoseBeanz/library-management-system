@@ -119,7 +119,8 @@ const HASH = /^[0-9a-f]{64}$/;
 const TEMPORARY_SUFFIX = '.data-type-in-contract-tmp';
 
 function isRecord(value: unknown): value is JsonRecord {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
@@ -158,22 +159,46 @@ function canonicalizeJson(value: Json): string {
 
 type PathSegment = string | readonly string[];
 
-function matchesPath(path: readonly string[], pattern: readonly PathSegment[]): boolean {
+function matchesPath(
+  path: readonly string[],
+  pattern: readonly PathSegment[],
+): boolean {
   if (path.length !== pattern.length) return false;
   return pattern.every((segment, index) => {
     const value = path[index];
     if (value === undefined) return false;
     if (segment === '*') return true;
-    return typeof segment === 'string' ? value === segment : segment.includes(value);
+    return typeof segment === 'string'
+      ? value === segment
+      : segment.includes(value);
   });
 }
 
 const SQL_PRESERVED_EMPTY: readonly (readonly PathSegment[])[] = [
   ['storage', 'namespaces', '*', 'entries', 'table'],
   ['storage', 'namespaces', '*', 'entries', 'table', '*'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', ['uniques', 'indexes', 'foreignKeys']],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    ['uniques', 'indexes', 'foreignKeys'],
+  ],
   ['storage', 'namespaces', '*', 'entries', 'table', '*', 'indexes', 'unique'],
-  ['storage', 'namespaces', '*', 'entries', 'table', '*', 'columns', '*', 'default', 'value'],
+  [
+    'storage',
+    'namespaces',
+    '*',
+    'entries',
+    'table',
+    '*',
+    'columns',
+    '*',
+    'default',
+    'value',
+  ],
 ];
 const COLUMN_DEFAULT_VALUE: readonly PathSegment[] = [
   'storage',
@@ -239,24 +264,30 @@ function isDefaultValue(value: Json): boolean {
 function isPreservedEmpty(path: readonly string[], key: string): boolean {
   if (key === 'nullable') return true;
   if (key === 'elementNullable' && path.at(-2) === 'many') return true;
-  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern))) return true;
+  if (FRAMEWORK_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern)))
+    return true;
   if (
     path.length >= COLUMN_DEFAULT_VALUE.length &&
-    matchesPath(path.slice(0, COLUMN_DEFAULT_VALUE.length), COLUMN_DEFAULT_VALUE)
+    matchesPath(
+      path.slice(0, COLUMN_DEFAULT_VALUE.length),
+      COLUMN_DEFAULT_VALUE,
+    )
   )
     return true;
   return SQL_PRESERVED_EMPTY.some((pattern) => matchesPath(path, pattern));
 }
 
 function omitDefaults(value: Json, path: readonly string[]): Json {
-  if (Array.isArray(value)) return value.map((item) => omitDefaults(item, path));
+  if (Array.isArray(value))
+    return value.map((item) => omitDefaults(item, path));
   if (!isRecord(value)) return value;
   const result: JsonRecord = {};
   for (const [key, child] of Object.entries(value)) {
     const childPath = [...path, key];
     if (key === '_generated') continue;
     if (key === 'generated' && child === false) continue;
-    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction') continue;
+    if ((key === 'onDelete' || key === 'onUpdate') && child === 'noAction')
+      continue;
     if (isDefaultValue(child) && !isPreservedEmpty(childPath, key)) continue;
     result[key] = omitDefaults(child, childPath);
   }
@@ -290,11 +321,15 @@ function sortTableArrays(storage: Json): Json {
       const sortedTable: JsonRecord = { ...table };
       for (const key of ['checks', 'indexes', 'uniques']) {
         const list = table[key];
-        if (Array.isArray(list)) sortedTable[key] = [...list].sort(compareByName);
+        if (Array.isArray(list))
+          sortedTable[key] = [...list].sort(compareByName);
       }
       sortedTables[tableName] = sortedTable;
     }
-    sortedNamespaces[namespaceId] = { ...namespace, entries: { ...entries, table: sortedTables } };
+    sortedNamespaces[namespaceId] = {
+      ...namespace,
+      entries: { ...entries, table: sortedTables },
+    };
   }
   return { ...storage, namespaces: sortedNamespaces };
 }
@@ -336,7 +371,10 @@ function computeStorageHash(contract: JsonRecord): string {
   const { storageHash: _published, ...withoutHash } = storage;
   const hashed: JsonRecord = {
     schemaVersion: '1',
-    targetFamily: typeof contract['targetFamily'] === 'string' ? contract['targetFamily'] : '',
+    targetFamily:
+      typeof contract['targetFamily'] === 'string'
+        ? contract['targetFamily']
+        : '',
     target: typeof contract['target'] === 'string' ? contract['target'] : '',
     profileHash: '',
     roots: {},
@@ -353,12 +391,16 @@ function computeStorageHash(contract: JsonRecord): string {
     storage: sortTableArrays(withoutDefaults['storage'] ?? {}),
   };
   const sorted = sortKeys(withSortedStorage);
-  return isRecord(sorted) ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2)) : '';
+  return isRecord(sorted)
+    ? sha256(JSON.stringify(orderTopLevel(sorted), null, 2))
+    : '';
 }
 
 function computeMigrationHash(metadata: JsonRecord, ops: Json): string {
   const { migrationHash: _migrationHash, ...withoutHash } = metadata;
-  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(sha256);
+  const parts = [canonicalizeJson(withoutHash), canonicalizeJson(ops)].map(
+    sha256,
+  );
   return sha256(canonicalizeJson(parts));
 }
 
@@ -388,7 +430,9 @@ function isFile(path: string): boolean {
 
 /** A file, or a link to one: the script reads and writes through links to files. */
 function isFileEntry(dir: string, entry: Dirent): boolean {
-  return entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)));
+  return (
+    entry.isFile() || (entry.isSymbolicLink() && isFile(join(dir, entry.name)))
+  );
 }
 
 /** A file the script reads, by the path it was reached through: its own path rather than a link's. */
@@ -418,7 +462,10 @@ function listFiles(root: string): ProjectFiles {
         leftovers.push(path);
         continue;
       }
-      if (entry.isDirectory() || (entry.isSymbolicLink() && isDirectory(path))) {
+      if (
+        entry.isDirectory() ||
+        (entry.isSymbolicLink() && isDirectory(path))
+      ) {
         if (!SKIPPED_DIRECTORIES.has(entry.name)) visit(path);
         continue;
       }
@@ -433,12 +480,19 @@ function listFiles(root: string): ProjectFiles {
   visit(root);
   const files = [...found.values()];
   const named = (test: (file: FoundFile, name: string) => boolean): string[] =>
-    files.filter((file) => test(file, basename(file.path))).map((file) => file.path);
+    files
+      .filter((file) => test(file, basename(file.path)))
+      .map((file) => file.path);
   return {
     json: named((_file, name) => name.endsWith('.json')),
     migrationJson: named((_file, name) => name === 'migration.json'),
-    refs: named((file, name) => name.endsWith('.json') && basename(dirname(file.path)) === 'refs'),
-    migrationTs: named((file, name) => name === 'migration.ts' && file.inMigrationPackage),
+    refs: named(
+      (file, name) =>
+        name.endsWith('.json') && basename(dirname(file.path)) === 'refs',
+    ),
+    migrationTs: named(
+      (file, name) => name === 'migration.ts' && file.inMigrationPackage,
+    ),
     leftovers,
   };
 }
@@ -468,31 +522,48 @@ interface JsonEnumValues {
   readonly members: Map<string, Json>;
 }
 
-function rewriteDefault(target: string, codecId: string, value: JsonRecord): JsonRecord {
+function rewriteDefault(
+  target: string,
+  codecId: string,
+  value: JsonRecord,
+): JsonRecord {
   const defaultValue = value['default'];
-  if (target !== 'sqlite' || !isRecord(defaultValue) || defaultValue['kind'] !== 'literal')
+  if (
+    target !== 'sqlite' ||
+    !isRecord(defaultValue) ||
+    defaultValue['kind'] !== 'literal'
+  )
     return value;
   const literal = defaultValue['value'];
   if (literal === undefined) return value;
   if (codecId === SQLITE_JSON_CODEC)
-    return { ...value, default: { ...defaultValue, value: canonicalizeJson(literal) } };
+    return {
+      ...value,
+      default: { ...defaultValue, value: canonicalizeJson(literal) },
+    };
   if (
     SQLITE_INTEGER_CODECS.has(codecId) &&
     typeof literal === 'number' &&
     Number.isInteger(literal)
   )
-    return { ...value, default: { ...defaultValue, value: BigInt(literal).toString() } };
+    return {
+      ...value,
+      default: { ...defaultValue, value: BigInt(literal).toString() },
+    };
   return value;
 }
 
 function digitText(value: Json): Json {
-  return typeof value === 'number' && Number.isInteger(value) ? BigInt(value).toString() : value;
+  return typeof value === 'number' && Number.isInteger(value)
+    ? BigInt(value).toString()
+    : value;
 }
 
 function mapRecord(value: Json, map: (key: string, child: Json) => Json): Json {
   if (!isRecord(value)) return value;
   const result: JsonRecord = {};
-  for (const [key, child] of Object.entries(value)) result[key] = map(key, child);
+  for (const [key, child] of Object.entries(value))
+    result[key] = map(key, child);
   return result;
 }
 
@@ -503,12 +574,17 @@ function mapEntries(
   rewrite: (entry: JsonRecord, path: readonly string[]) => JsonRecord,
 ): Json {
   if (!isRecord(value)) return value;
-  if (patterns.some((pattern) => matchesPath(path, pattern))) return rewrite(value, path);
+  if (patterns.some((pattern) => matchesPath(path, pattern)))
+    return rewrite(value, path);
   const leadsToEntry = patterns.some(
-    (pattern) => path.length < pattern.length && matchesPath(path, pattern.slice(0, path.length)),
+    (pattern) =>
+      path.length < pattern.length &&
+      matchesPath(path, pattern.slice(0, path.length)),
   );
   return leadsToEntry
-    ? mapRecord(value, (key, child) => mapEntries(child, [...path, key], patterns, rewrite))
+    ? mapRecord(value, (key, child) =>
+        mapEntries(child, [...path, key], patterns, rewrite),
+      )
     : value;
 }
 
@@ -525,10 +601,16 @@ function mapContractEntries(
 
 /** Release 8.0.0-rc.14 stored a list column or field as `many: true`; the current form is `many: { elementNullable: false }`. */
 function currentListForm(entry: JsonRecord): JsonRecord {
-  return entry['many'] === true ? { ...entry, many: { elementNullable: false } } : entry;
+  return entry['many'] === true
+    ? { ...entry, many: { elementNullable: false } }
+    : entry;
 }
 
-function storageColumnKey(namespaceId: string, table: string, column: string): string {
+function storageColumnKey(
+  namespaceId: string,
+  table: string,
+  column: string,
+): string {
   return `${namespaceId}\u0000${table}\u0000${column}`;
 }
 
@@ -537,13 +619,19 @@ function columnCardinalities(contract: JsonRecord): ReadonlyMap<string, Json> {
   const cardinalities = new Map<string, Json>();
   const storage = contract['storage'];
   const namespaces = isRecord(storage) ? storage['namespaces'] : undefined;
-  for (const [namespaceId, namespace] of isRecord(namespaces) ? Object.entries(namespaces) : []) {
+  for (const [namespaceId, namespace] of isRecord(namespaces)
+    ? Object.entries(namespaces)
+    : []) {
     if (!isRecord(namespace)) continue;
     const entries = namespace['entries'];
     const tables = isRecord(entries) ? entries['table'] : namespace['tables'];
-    for (const [tableName, table] of isRecord(tables) ? Object.entries(tables) : []) {
+    for (const [tableName, table] of isRecord(tables)
+      ? Object.entries(tables)
+      : []) {
       const columns = isRecord(table) ? table['columns'] : undefined;
-      for (const [columnName, column] of isRecord(columns) ? Object.entries(columns) : [])
+      for (const [columnName, column] of isRecord(columns)
+        ? Object.entries(columns)
+        : [])
         cardinalities.set(
           storageColumnKey(namespaceId, tableName, columnName),
           isRecord(column) ? (column['many'] ?? false) : false,
@@ -585,11 +673,19 @@ function rewriteSqliteEnums(contract: JsonRecord): {
             kind !== 'enum'
               ? enums
               : mapRecord(enums, (name, enumType) => {
-                  const codecId = isRecord(enumType) ? enumType['codecId'] : undefined;
+                  const codecId = isRecord(enumType)
+                    ? enumType['codecId']
+                    : undefined;
                   if (typeof codecId === 'string')
                     domainCodecs.set(enumKey(namespaceId, name), codecId);
-                  const members = isRecord(enumType) ? enumType['members'] : undefined;
-                  if (!isRecord(enumType) || typeof codecId !== 'string' || !Array.isArray(members))
+                  const members = isRecord(enumType)
+                    ? enumType['members']
+                    : undefined;
+                  if (
+                    !isRecord(enumType) ||
+                    typeof codecId !== 'string' ||
+                    !Array.isArray(members)
+                  )
                     return enumType;
                   const key = enumKey(namespaceId, name);
                   if (SQLITE_INTEGER_CODECS.has(codecId)) {
@@ -608,8 +704,11 @@ function rewriteSqliteEnums(contract: JsonRecord): {
                   return {
                     ...enumType,
                     members: members.map((member) => {
-                      const value = isRecord(member) ? member['value'] : undefined;
-                      if (!isRecord(member) || value === undefined) return member;
+                      const value = isRecord(member)
+                        ? member['value']
+                        : undefined;
+                      if (!isRecord(member) || value === undefined)
+                        return member;
                       const text = canonicalizeJson(value);
                       if (typeof member['name'] === 'string')
                         rewritten.members.set(member['name'], text);
@@ -624,7 +723,9 @@ function rewriteSqliteEnums(contract: JsonRecord): {
   const columnCodecs = new Map<string, string>();
   const storage = contract['storage'];
   const namespaces = isRecord(storage) ? storage['namespaces'] : undefined;
-  for (const namespace of isRecord(namespaces) ? Object.values(namespaces) : []) {
+  for (const namespace of isRecord(namespaces)
+    ? Object.values(namespaces)
+    : []) {
     const entries = isRecord(namespace) ? namespace['entries'] : undefined;
     const tables = isRecord(entries) ? entries['table'] : undefined;
     for (const table of isRecord(tables) ? Object.values(tables) : []) {
@@ -638,7 +739,10 @@ function rewriteSqliteEnums(contract: JsonRecord): {
           typeof valueSet['entityName'] === 'string' &&
           typeof codecId === 'string'
         )
-          columnCodecs.set(enumKey(valueSet['namespaceId'], valueSet['entityName']), codecId);
+          columnCodecs.set(
+            enumKey(valueSet['namespaceId'], valueSet['entityName']),
+            codecId,
+          );
       }
     }
   }
@@ -655,9 +759,16 @@ function rewriteSqliteEnums(contract: JsonRecord): {
                     ? valueSets
                     : mapRecord(valueSets, (name, valueSet) => {
                         const key = enumKey(namespaceId, name);
-                        const codecId = columnCodecs.get(key) ?? domainCodecs.get(key);
-                        const values = isRecord(valueSet) ? valueSet['values'] : undefined;
-                        if (codecId === undefined || !isRecord(valueSet) || !Array.isArray(values))
+                        const codecId =
+                          columnCodecs.get(key) ?? domainCodecs.get(key);
+                        const values = isRecord(valueSet)
+                          ? valueSet['values']
+                          : undefined;
+                        if (
+                          codecId === undefined ||
+                          !isRecord(valueSet) ||
+                          !Array.isArray(values)
+                        )
                           return valueSet;
                         if (SQLITE_INTEGER_CODECS.has(codecId)) {
                           integerEnums.add(key);
@@ -711,11 +822,18 @@ function parseOptions(args: readonly string[]): Options {
       else positional.push(arg);
       continue;
     }
-    const value = arg === '--data-type' ? (args[++index] ?? '') : arg.slice('--data-type='.length);
+    const value =
+      arg === '--data-type'
+        ? (args[++index] ?? '')
+        : arg.slice('--data-type='.length);
     const separator = value.indexOf('=');
     const codecId = value.slice(0, separator);
     const dataType = value.slice(separator + 1);
-    if (separator === -1 || !CODEC_ID.test(codecId) || !DATA_TYPE_ID.test(dataType)) {
+    if (
+      separator === -1 ||
+      !CODEC_ID.test(codecId) ||
+      !DATA_TYPE_ID.test(dataType)
+    ) {
       errors.push(
         `--data-type ${value}: expected <codec id>=<data type id>, for example acme/shape@1=acme/shape`,
       );
@@ -726,16 +844,24 @@ function parseOptions(args: readonly string[]): Options {
   return { root: resolve(positional[0] ?? process.cwd()), dataTypes, errors };
 }
 
-function rewriteContract(contract: JsonRecord, extra: ReadonlyMap<string, string>): Rewrite {
-  const target = typeof contract['target'] === 'string' ? contract['target'] : '';
+function rewriteContract(
+  contract: JsonRecord,
+  extra: ReadonlyMap<string, string>,
+): Rewrite {
+  const target =
+    typeof contract['target'] === 'string' ? contract['target'] : '';
   const table = dataTypesFor(target, extra);
   const unknownCodecs = new Set<string>();
   const defaultRewrites = new Map<string, Json>();
   let changed = false;
 
-  const rewriteEntry = (value: JsonRecord, path: readonly string[]): JsonRecord => {
+  const rewriteEntry = (
+    value: JsonRecord,
+    path: readonly string[],
+  ): JsonRecord => {
     const codecId = value['codecId'];
-    if (typeof codecId !== 'string' || typeof value['nativeType'] !== 'string') return value;
+    if (typeof codecId !== 'string' || typeof value['nativeType'] !== 'string')
+      return value;
     const dataType = table[codecId];
     if (dataType === undefined) {
       unknownCodecs.add(codecId);
@@ -746,7 +872,11 @@ function rewriteContract(contract: JsonRecord, extra: ReadonlyMap<string, string
     const rewritten = rewriteDefault(target, codecId, { ...rest, dataType });
     const before = value['default'];
     const after = rewritten['default'];
-    if (isRecord(before) && isRecord(after) && before['value'] !== after['value']) {
+    if (
+      isRecord(before) &&
+      isRecord(after) &&
+      before['value'] !== after['value']
+    ) {
       const columnKey = path.slice(-3);
       const newValue = after['value'];
       if (columnKey[1] === 'columns' && newValue !== undefined)
@@ -755,18 +885,26 @@ function rewriteContract(contract: JsonRecord, extra: ReadonlyMap<string, string
     return rewritten;
   };
 
-  const rewritten = mapContractEntries(contract, NATIVE_TYPE_PATHS, rewriteEntry);
+  const rewritten = mapContractEntries(
+    contract,
+    NATIVE_TYPE_PATHS,
+    rewriteEntry,
+  );
   const extensions = contract['extensions'];
   for (const pack of isRecord(extensions) ? Object.values(extensions) : []) {
     const types = isRecord(pack) ? pack['types'] : undefined;
     const storage = isRecord(types) ? types['storage'] : undefined;
-    if (Array.isArray(storage) && storage.some((entry) => isRecord(entry) && 'nativeType' in entry))
+    if (
+      Array.isArray(storage) &&
+      storage.some((entry) => isRecord(entry) && 'nativeType' in entry)
+    )
       changed = true;
   }
   if (changed && isRecord(extensions)) {
     rewritten['extensions'] = mapRecord(extensions, (_packId, pack) => {
       const types = isRecord(pack) ? pack['types'] : undefined;
-      if (!isRecord(pack) || !isRecord(types) || !('storage' in types)) return pack;
+      if (!isRecord(pack) || !isRecord(types) || !('storage' in types))
+        return pack;
       const { storage: _storage, ...rest } = types;
       return { ...pack, types: rest };
     });
@@ -777,7 +915,11 @@ function rewriteContract(contract: JsonRecord, extra: ReadonlyMap<string, string
   const enums =
     target === 'sqlite' && changed
       ? rewriteSqliteEnums(withLists)
-      : { contract: withLists, integerEnums: new Set<string>(), jsonEnums: new Map() };
+      : {
+          contract: withLists,
+          integerEnums: new Set<string>(),
+          jsonEnums: new Map(),
+        };
   return {
     contract: enums.contract,
     changed,
@@ -849,7 +991,10 @@ function scanBlocks(text: string): Block[] {
   return blocks;
 }
 
-function innermostBlock(blocks: readonly Block[], position: number): Block | undefined {
+function innermostBlock(
+  blocks: readonly Block[],
+  position: number,
+): Block | undefined {
   let found: Block | undefined;
   for (const block of blocks) {
     if (
@@ -870,12 +1015,18 @@ function isStorageTypeBlock(blocks: readonly Block[], block: Block): boolean {
   const types = block.parent;
   return (
     types?.label === 'types' &&
-    blocks.some((other) => other.parent === types.parent && other.label === 'namespaces')
+    blocks.some(
+      (other) => other.parent === types.parent && other.label === 'namespaces',
+    )
   );
 }
 
 function isInColumnDefault(block: Block): boolean {
-  for (let ancestor = block.parent; ancestor !== undefined; ancestor = ancestor.parent)
+  for (
+    let ancestor = block.parent;
+    ancestor !== undefined;
+    ancestor = ancestor.parent
+  )
     if (
       ancestor.label === 'default' &&
       ancestor.parent !== undefined &&
@@ -886,15 +1037,20 @@ function isInColumnDefault(block: Block): boolean {
 }
 
 function holdsNativeType(blocks: readonly Block[], block: Block): boolean {
-  return (isColumnBlock(block) || isStorageTypeBlock(blocks, block)) && !isInColumnDefault(block);
+  return (
+    (isColumnBlock(block) || isStorageTypeBlock(blocks, block)) &&
+    !isInColumnDefault(block)
+  );
 }
 
 /** The key of a storage column block, in the `entries.table` and the older `tables` layout. */
 function columnBlockKey(block: Block): string | undefined {
   const table = block.parent?.parent;
   const tables = table?.parent;
-  const namespace = tables?.label === 'table' ? tables.parent?.parent : tables?.parent;
-  if (!isColumnBlock(block) || table === undefined || namespace === undefined) return undefined;
+  const namespace =
+    tables?.label === 'table' ? tables.parent?.parent : tables?.parent;
+  if (!isColumnBlock(block) || table === undefined || namespace === undefined)
+    return undefined;
   if (isInColumnDefault(block)) return undefined;
   return storageColumnKey(namespace.label, table.label, block.label);
 }
@@ -906,12 +1062,17 @@ function manyType(many: Json): string {
 }
 
 /** Where a member written last in `block` goes, and the text that writes it. */
-function lastMember(text: string, block: Block, member: string): { start: number; text: string } {
+function lastMember(
+  text: string,
+  block: Block,
+  member: string,
+): { start: number; text: string } {
   const lineStart = text.lastIndexOf('\n', block.end - 1) + 1;
   const closingIndent = text.slice(lineStart, block.end);
   if (closingIndent.trim() === '')
     return { start: lineStart, text: `${closingIndent}  ${member};\n` };
-  const contentEnd = block.start + 1 + text.slice(block.start + 1, block.end).trimEnd().length;
+  const contentEnd =
+    block.start + 1 + text.slice(block.start + 1, block.end).trimEnd().length;
   return {
     start: contentEnd,
     text: text[contentEnd - 1] === ';' ? ` ${member};` : `; ${member}`,
@@ -928,7 +1089,11 @@ function prettierString(value: string): string {
     .replaceAll(String.fromCharCode(0x2029), '\\u2029')
     .replace(
       /\\(.)|(["'])/gs,
-      (match: string, escapedChar: string | undefined, bare: string | undefined) => {
+      (
+        match: string,
+        escapedChar: string | undefined,
+        bare: string | undefined,
+      ) => {
         if (bare !== undefined) return bare === quote ? `\\${bare}` : bare;
         if (escapedChar === quote) return match;
         if (escapedChar === '"' || escapedChar === "'") return escapedChar;
@@ -939,7 +1104,9 @@ function prettierString(value: string): string {
 }
 
 function typeLiteral(value: Json): string {
-  return typeof value === 'string' ? prettierString(value) : JSON.stringify(value);
+  return typeof value === 'string'
+    ? prettierString(value)
+    : JSON.stringify(value);
 }
 
 function genericArgumentEnd(text: string, start: number): number {
@@ -953,7 +1120,8 @@ function genericArgumentEnd(text: string, start: number): number {
       continue;
     }
     if (char === "'" || char === '"' || char === '`') quote = char;
-    else if (char === '{' || char === '[' || char === '(' || char === '<') depth++;
+    else if (char === '{' || char === '[' || char === '(' || char === '<')
+      depth++;
     else if (char === '}' || char === ']' || char === ')') depth--;
     else if (char === '>') {
       if (depth === 0) return index;
@@ -969,9 +1137,13 @@ function memberOf(
   block: Block,
   name: string,
 ): string | undefined {
-  const pattern = new RegExp(`readonly ${name}: (['"])((?:\\\\.|(?!\\1).)*)\\1`, 'g');
+  const pattern = new RegExp(
+    `readonly ${name}: (['"])((?:\\\\.|(?!\\1).)*)\\1`,
+    'g',
+  );
   for (const member of text.slice(block.start, block.end).matchAll(pattern)) {
-    if (innermostBlock(blocks, block.start + member.index) === block) return member[2];
+    if (innermostBlock(blocks, block.start + member.index) === block)
+      return member[2];
   }
   return undefined;
 }
@@ -988,7 +1160,8 @@ function literalEnd(text: string, start: number): number {
       continue;
     }
     if (char === "'" || char === '"' || char === '`') quote = char;
-    else if (char === '{' || char === '[' || char === '(' || char === '<') depth++;
+    else if (char === '{' || char === '[' || char === '(' || char === '<')
+      depth++;
     else if (char === '}' || char === ']' || char === ')' || char === '>') {
       if (depth === 0) return index;
       depth--;
@@ -1024,14 +1197,18 @@ function statementRemoval(
 ): { start: number; end: number; text: string } {
   const after = /^;?[ \t]*/.exec(text.slice(end))?.[0].length ?? 0;
   const lineStart = text.lastIndexOf('\n', start - 1) + 1;
-  const ownsLines = text.slice(lineStart, start).trim() === '' && text[end + after] === '\n';
+  const ownsLines =
+    text.slice(lineStart, start).trim() === '' && text[end + after] === '\n';
   return ownsLines
     ? { start: lineStart, end: end + after + 1, text: '' }
     : { start, end: end + after, text: '' };
 }
 
 function quoteIntegers(text: string): string {
-  return text.replace(/(?<![\w'".-])-?\d+(?![\w'".])/g, (digits: string) => `'${BigInt(digits)}'`);
+  return text.replace(
+    /(?<![\w'".-])-?\d+(?![\w'".])/g,
+    (digits: string) => `'${BigInt(digits)}'`,
+  );
 }
 
 function rewriteDts(
@@ -1050,12 +1227,18 @@ function rewriteDts(
 
   for (const match of text.matchAll(/readonly storage: readonly \[/g)) {
     const types = innermostBlock(blocks, match.index);
-    if (types?.label !== 'types' || types.parent?.parent?.label !== 'extensions') continue;
+    if (
+      types?.label !== 'types' ||
+      types.parent?.parent?.label !== 'extensions'
+    )
+      continue;
     const end = bracketEnd(text, match.index + match[0].length - 1);
     edits.push(statementRemoval(text, match.index, end));
   }
 
-  for (const match of text.matchAll(/readonly nativeType: (['"])(?:\\.|(?!\1).)*\1/g)) {
+  for (const match of text.matchAll(
+    /readonly nativeType: (['"])(?:\\.|(?!\1).)*\1/g,
+  )) {
     const block = innermostBlock(blocks, match.index);
     if (block === undefined || !holdsNativeType(blocks, block)) continue;
     const codecId = memberOf(text, blocks, block, 'codecId');
@@ -1091,21 +1274,36 @@ function rewriteDts(
     edits.push({ start: member.start, end: member.start, text: member.text });
   }
 
-  for (const match of text.matchAll(/DefaultLiteralValue<\s*(['"])(?:\\.|(?!\1).)*\1\s*,\s*/g)) {
+  for (const match of text.matchAll(
+    /DefaultLiteralValue<\s*(['"])(?:\\.|(?!\1).)*\1\s*,\s*/g,
+  )) {
     const argumentStart = match.index + match[0].length;
     const defaultBlock = innermostBlock(blocks, match.index);
     const column = defaultBlock?.parent;
     const tableBlock = column?.parent?.parent;
-    if (column === undefined || tableBlock === undefined || column.parent?.label !== 'columns')
+    if (
+      column === undefined ||
+      tableBlock === undefined ||
+      column.parent?.label !== 'columns'
+    )
       continue;
-    const value = defaultRewrites.get(`${tableBlock.label}\u0000${column.label}`);
+    const value = defaultRewrites.get(
+      `${tableBlock.label}\u0000${column.label}`,
+    );
     if (value === undefined) continue;
     const argumentEnd = genericArgumentEnd(text, argumentStart);
-    const trimmedEnd = argumentStart + text.slice(argumentStart, argumentEnd).trimEnd().length;
-    edits.push({ start: argumentStart, end: trimmedEnd, text: typeLiteral(value) });
+    const trimmedEnd =
+      argumentStart + text.slice(argumentStart, argumentEnd).trimEnd().length;
+    edits.push({
+      start: argumentStart,
+      end: trimmedEnd,
+      text: typeLiteral(value),
+    });
   }
 
-  for (const match of text.matchAll(/readonly values: readonly \[([^\]]*)\]/g)) {
+  for (const match of text.matchAll(
+    /readonly values: readonly \[([^\]]*)\]/g,
+  )) {
     const valueSet = innermostBlock(blocks, match.index);
     const kind = valueSet?.parent;
     const namespace = kind?.parent?.parent;
@@ -1119,7 +1317,11 @@ function rewriteDts(
       continue;
     const values = match[1] ?? '';
     const start = match.index + match[0].length - values.length - 1;
-    edits.push({ start, end: start + values.length, text: quoteIntegers(values) });
+    edits.push({
+      start,
+      end: start + values.length,
+      text: quoteIntegers(values),
+    });
   }
 
   for (const match of text.matchAll(/readonly value: (-?\d+)(?=\s*[;},])/g)) {
@@ -1136,7 +1338,11 @@ function rewriteDts(
     )
       continue;
     const start = match.index + match[0].length - digits.length;
-    edits.push({ start, end: start + digits.length, text: quoteIntegers(digits) });
+    edits.push({
+      start,
+      end: start + digits.length,
+      text: quoteIntegers(digits),
+    });
   }
 
   for (const match of text.matchAll(/readonly values: readonly \[/g)) {
@@ -1150,7 +1356,9 @@ function rewriteDts(
       namespace === undefined
     )
       continue;
-    const values = jsonEnums.get(enumKey(namespace.label, valueSet.label))?.values;
+    const values = jsonEnums.get(
+      enumKey(namespace.label, valueSet.label),
+    )?.values;
     if (values === undefined) continue;
     const open = match.index + match[0].length - 1;
     edits.push({
@@ -1175,10 +1383,13 @@ function rewriteDts(
     const value =
       name === undefined
         ? undefined
-        : jsonEnums.get(enumKey(namespace.label, enumType.label))?.members.get(name);
+        : jsonEnums
+            .get(enumKey(namespace.label, enumType.label))
+            ?.members.get(name);
     if (value === undefined) continue;
     const start = match.index + match[0].length;
-    const end = start + text.slice(start, literalEnd(text, start)).trimEnd().length;
+    const end =
+      start + text.slice(start, literalEnd(text, start)).trimEnd().length;
     edits.push({ start, end, text: typeLiteral(value) });
   }
 
@@ -1199,7 +1410,10 @@ function rewriteDts(
   return result;
 }
 
-function replaceQuotedHashes(text: string, hashes: ReadonlyMap<string, string>): string {
+function replaceQuotedHashes(
+  text: string,
+  hashes: ReadonlyMap<string, string>,
+): string {
   return text.replace(/"([0-9a-f]{64})"/g, (match: string, hash: string) => {
     const next = hashes.get(hash);
     return next === undefined ? match : `"${next}"`;
@@ -1228,8 +1442,14 @@ function readDirectory(dir: string): Map<string, string> {
   return files;
 }
 
-function sameFiles(a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean {
-  return a.size === b.size && [...a].every(([name, content]) => b.get(name) === content);
+function sameFiles(
+  a: ReadonlyMap<string, string>,
+  b: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([name, content]) => b.get(name) === content)
+  );
 }
 
 function temporaryPath(path: string): string {
@@ -1238,7 +1458,8 @@ function temporaryPath(path: string): string {
 
 function writeWithModeOf(path: string, text: string, modeSource: string): void {
   writeFileSync(path, text);
-  if (existsSync(modeSource)) chmodSync(path, statSync(modeSource).mode & 0o7777);
+  if (existsSync(modeSource))
+    chmodSync(path, statSync(modeSource).mode & 0o7777);
 }
 
 function writeFile(path: string, text: string): void {
@@ -1248,7 +1469,11 @@ function writeFile(path: string, text: string): void {
   renameSync(temporary, target);
 }
 
-function writeDirectory(dir: string, files: ReadonlyMap<string, string>, sourceDir: string): void {
+function writeDirectory(
+  dir: string,
+  files: ReadonlyMap<string, string>,
+  sourceDir: string,
+): void {
   const temporary = temporaryPath(dir);
   mkdirSync(temporary);
   for (const [name, text] of files)
@@ -1273,10 +1498,15 @@ function summary(
   directories: number,
   hashes: ReadonlyMap<string, string>,
 ): readonly string[] {
-  if (contractsFound === 0) return [`No SQL contract was found under ${root}; nothing changed.`];
+  if (contractsFound === 0)
+    return [`No SQL contract was found under ${root}; nothing changed.`];
   if (files === 0 && directories === 0)
     return ['The project is already in the new format; nothing changed.'];
-  const renamed = count(directories, 'snapshot directory', 'snapshot directories');
+  const renamed = count(
+    directories,
+    'snapshot directory',
+    'snapshot directories',
+  );
   const changes = `Rewrote ${count(files, 'file', 'files')} and renamed ${renamed}.`;
   if (hashes.size === 0) return [changes];
   return [
@@ -1294,7 +1524,8 @@ function main({ root, dataTypes, errors }: Options): number {
     process.stderr.write(`${errors.join('\n')}\n`);
     return 1;
   }
-  const display = (path: string): string => relative(root, path).split(sep).join('/');
+  const display = (path: string): string =>
+    relative(root, path).split(sep).join('/');
   const files = listFiles(root);
   const plans: ContractPlan[] = [];
   const notices: string[] = [];
@@ -1306,7 +1537,8 @@ function main({ root, dataTypes, errors }: Options): number {
     const contract = parseJson(text);
     if (
       contract === undefined &&
-      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) || files.refs.includes(path))
+      (JSON_FILES_THAT_MUST_PARSE.has(basename(path)) ||
+        files.refs.includes(path))
     ) {
       stops.push(`${display(path)}: not valid JSON`);
       continue;
@@ -1322,7 +1554,11 @@ function main({ root, dataTypes, errors }: Options): number {
     contractsFound++;
     const snapshot = isSnapshotContract(path);
     const stored = storage['storageHash'];
-    const oldHash = snapshot ? basename(dirname(path)) : typeof stored === 'string' ? stored : '';
+    const oldHash = snapshot
+      ? basename(dirname(path))
+      : typeof stored === 'string'
+        ? stored
+        : '';
     const recomputes = computeStorageHash(contract) === oldHash;
     const rewrite = rewriteContract(contract, dataTypes);
     for (const codecId of rewrite.unknownCodecs)
@@ -1331,7 +1567,9 @@ function main({ root, dataTypes, errors }: Options): number {
       );
     if (!rewrite.changed) continue;
     if (!recomputes)
-      notices.push(`${display(path)}: stored hash did not recompute; rehashed from content`);
+      notices.push(
+        `${display(path)}: stored hash did not recompute; rehashed from content`,
+      );
     const newHash = computeStorageHash(rewrite.contract);
     const contractWithHash = withStorageHash(rewrite.contract, newHash);
     plans.push({
@@ -1339,7 +1577,9 @@ function main({ root, dataTypes, errors }: Options): number {
       snapshot,
       oldHash,
       newHash,
-      content: snapshot ? snapshotForm(contractWithHash) : emittedForm(contractWithHash, text),
+      content: snapshot
+        ? snapshotForm(contractWithHash)
+        : emittedForm(contractWithHash, text),
       target: contract['target'],
       defaultRewrites: rewrite.defaultRewrites,
       integerEnums: rewrite.integerEnums,
@@ -1348,7 +1588,9 @@ function main({ root, dataTypes, errors }: Options): number {
     });
   }
 
-  for (const target of [...new Set(plans.map((plan) => plan.target))].sort(compareCodeUnits)) {
+  for (const target of [...new Set(plans.map((plan) => plan.target))].sort(
+    compareCodeUnits,
+  )) {
     for (const [codecId, dataType] of dataTypes) {
       const known = DATA_TYPES[target]?.[codecId];
       if (known !== undefined)
@@ -1359,7 +1601,9 @@ function main({ root, dataTypes, errors }: Options): number {
   }
 
   const hashes = new Map<string, string>();
-  for (const plan of [...plans].sort((a, b) => Number(b.snapshot) - Number(a.snapshot)))
+  for (const plan of [...plans].sort(
+    (a, b) => Number(b.snapshot) - Number(a.snapshot),
+  ))
     if (plan.oldHash !== plan.newHash && !hashes.has(plan.oldHash))
       hashes.set(plan.oldHash, plan.newHash);
 
@@ -1374,7 +1618,9 @@ function main({ root, dataTypes, errors }: Options): number {
     const dtsPath = plan.snapshot
       ? join(dirname(plan.path), 'contract.d.ts')
       : `${plan.path.slice(0, -'.json'.length)}.d.ts`;
-    const dtsHashes = plan.snapshot ? hashes : new Map([...hashes, [plan.oldHash, plan.newHash]]);
+    const dtsHashes = plan.snapshot
+      ? hashes
+      : new Map([...hashes, [plan.oldHash, plan.newHash]]);
     const dts = existsSync(dtsPath)
       ? rewriteDts(
           readFileSync(dtsPath, 'utf8'),
@@ -1406,7 +1652,9 @@ function main({ root, dataTypes, errors }: Options): number {
     if (dts !== undefined) content.set('contract.d.ts', dts);
     const planned = newDirectories.get(newDir);
     if (planned !== undefined && !sameFiles(planned, content)) {
-      stops.push(`${display(newDir)}: snapshot directory already exists with different content`);
+      stops.push(
+        `${display(newDir)}: snapshot directory already exists with different content`,
+      );
       continue;
     }
     newDirectories.set(newDir, content);
@@ -1415,7 +1663,10 @@ function main({ root, dataTypes, errors }: Options): number {
   for (const [dir, content] of newDirectories) {
     if (sourceDirectories.has(dir) || !existsSync(dir)) continue;
     if (sameFiles(readDirectory(dir), content)) newDirectories.delete(dir);
-    else stops.push(`${display(dir)}: snapshot directory already exists with different content`);
+    else
+      stops.push(
+        `${display(dir)}: snapshot directory already exists with different content`,
+      );
   }
 
   for (const path of files.migrationJson) {
@@ -1424,11 +1675,14 @@ function main({ root, dataTypes, errors }: Options): number {
     if (!isRecord(metadata)) continue;
     const from = metadata['from'];
     const to = metadata['to'];
-    const nextFrom = typeof from === 'string' ? (hashes.get(from) ?? from) : from;
+    const nextFrom =
+      typeof from === 'string' ? (hashes.get(from) ?? from) : from;
     const nextTo = typeof to === 'string' ? (hashes.get(to) ?? to) : to;
     if (nextFrom === from && nextTo === to) continue;
     const opsPath = join(dirname(path), 'ops.json');
-    const ops = existsSync(opsPath) ? parseJson(readFileSync(opsPath, 'utf8')) : undefined;
+    const ops = existsSync(opsPath)
+      ? parseJson(readFileSync(opsPath, 'utf8'))
+      : undefined;
     if (existsSync(opsPath) && ops === undefined) {
       stops.push(`${display(opsPath)}: not valid JSON`);
       continue;
@@ -1441,7 +1695,10 @@ function main({ root, dataTypes, errors }: Options): number {
       nextFrom !== undefined &&
       nextTo !== undefined
     ) {
-      const migrationHash = computeMigrationHash({ ...metadata, from: nextFrom, to: nextTo }, ops);
+      const migrationHash = computeMigrationHash(
+        { ...metadata, from: nextFrom, to: nextTo },
+        ops,
+      );
       next = next.replace(`"${oldMigrationHash}"`, `"${migrationHash}"`);
     }
     referenceWrites.set(path, next);
@@ -1466,7 +1723,8 @@ function main({ root, dataTypes, errors }: Options): number {
   }
 
   try {
-    for (const path of files.leftovers) rmSync(path, { recursive: true, force: true });
+    for (const path of files.leftovers)
+      rmSync(path, { recursive: true, force: true });
     for (const [dir, content] of newDirectories)
       writeDirectory(dir, content, directorySources.get(dir) ?? dir);
     for (const [path, text] of snapshotRewrites) writeFile(path, text);
@@ -1480,7 +1738,8 @@ function main({ root, dataTypes, errors }: Options): number {
     );
     return 1;
   }
-  const rewrittenFiles = snapshotRewrites.length + referenceWrites.size + contractWrites.size;
+  const rewrittenFiles =
+    snapshotRewrites.length + referenceWrites.size + contractWrites.size;
   const lines = [
     ...notices,
     ...summary(root, contractsFound, rewrittenFiles, removals.size, hashes),

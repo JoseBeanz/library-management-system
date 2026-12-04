@@ -46,26 +46,106 @@ async function main() {
   // ---------- Books (15+ across 4+ genres) ----------
   const booksData = [
     // Science Fiction
-    { title: 'Dune', author: 'Frank Herbert', isbn: '9780441013593', genre: 'science-fiction' },
-    { title: 'Neuromancer', author: 'William Gibson', isbn: '9780441569595', genre: 'science-fiction' },
-    { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin', isbn: '9780441478125', genre: 'science-fiction' },
+    {
+      title: 'Dune',
+      author: 'Frank Herbert',
+      isbn: '9780441013593',
+      genre: 'science-fiction',
+    },
+    {
+      title: 'Neuromancer',
+      author: 'William Gibson',
+      isbn: '9780441569595',
+      genre: 'science-fiction',
+    },
+    {
+      title: 'The Left Hand of Darkness',
+      author: 'Ursula K. Le Guin',
+      isbn: '9780441478125',
+      genre: 'science-fiction',
+    },
     // Fantasy
-    { title: 'The Hobbit', author: 'J.R.R. Tolkien', isbn: '9780547928227', genre: 'fantasy' },
-    { title: 'A Wizard of Earthsea', author: 'Ursula K. Le Guin', isbn: '9780547773742', genre: 'fantasy' },
-    { title: 'The Name of the Wind', author: 'Patrick Rothfuss', isbn: '9780756404741', genre: 'fantasy' },
-    { title: 'Mistborn', author: 'Brandon Sanderson', isbn: '9780765311788', genre: 'fantasy' },
+    {
+      title: 'The Hobbit',
+      author: 'J.R.R. Tolkien',
+      isbn: '9780547928227',
+      genre: 'fantasy',
+    },
+    {
+      title: 'A Wizard of Earthsea',
+      author: 'Ursula K. Le Guin',
+      isbn: '9780547773742',
+      genre: 'fantasy',
+    },
+    {
+      title: 'The Name of the Wind',
+      author: 'Patrick Rothfuss',
+      isbn: '9780756404741',
+      genre: 'fantasy',
+    },
+    {
+      title: 'Mistborn',
+      author: 'Brandon Sanderson',
+      isbn: '9780765311788',
+      genre: 'fantasy',
+    },
     // Mystery
-    { title: 'The Big Sleep', author: 'Raymond Chandler', isbn: '9780394758282', genre: 'mystery' },
-    { title: 'Gone Girl', author: 'Gillian Flynn', isbn: '9780307588371', genre: 'mystery' },
-    { title: 'The Hound of the Baskervilles', author: 'Arthur Conan Doyle', isbn: '9780140437867', genre: 'mystery' },
+    {
+      title: 'The Big Sleep',
+      author: 'Raymond Chandler',
+      isbn: '9780394758282',
+      genre: 'mystery',
+    },
+    {
+      title: 'Gone Girl',
+      author: 'Gillian Flynn',
+      isbn: '9780307588371',
+      genre: 'mystery',
+    },
+    {
+      title: 'The Hound of the Baskervilles',
+      author: 'Arthur Conan Doyle',
+      isbn: '9780140437867',
+      genre: 'mystery',
+    },
     // Non-Fiction
-    { title: 'Sapiens', author: 'Yuval Noah Harari', isbn: '9780062316097', genre: 'non-fiction' },
-    { title: 'The Pragmatic Programmer', author: 'Andrew Hunt', isbn: '9780201616224', genre: 'non-fiction' },
-    { title: 'Thinking, Fast and Slow', author: 'Daniel Kahneman', isbn: '9780374533557', genre: 'non-fiction' },
+    {
+      title: 'Sapiens',
+      author: 'Yuval Noah Harari',
+      isbn: '9780062316097',
+      genre: 'non-fiction',
+    },
+    {
+      title: 'The Pragmatic Programmer',
+      author: 'Andrew Hunt',
+      isbn: '9780201616224',
+      genre: 'non-fiction',
+    },
+    {
+      title: 'Thinking, Fast and Slow',
+      author: 'Daniel Kahneman',
+      isbn: '9780374533557',
+      genre: 'non-fiction',
+    },
     // Historical Fiction
-    { title: 'The Name of the Rose', author: 'Umberto Eco', isbn: '9780151446476', genre: 'historical-fiction' },
-    { title: 'Wolf Hall', author: 'Hilary Mantel', isbn: '9780007230204', genre: 'historical-fiction' },
-    { title: 'All the Light We Cannot See', author: 'Anthony Doerr', isbn: '9781476746586', genre: 'historical-fiction' },
+    {
+      title: 'The Name of the Rose',
+      author: 'Umberto Eco',
+      isbn: '9780151446476',
+      genre: 'historical-fiction',
+    },
+    {
+      title: 'Wolf Hall',
+      author: 'Hilary Mantel',
+      isbn: '9780007230204',
+      genre: 'historical-fiction',
+    },
+    {
+      title: 'All the Light We Cannot See',
+      author: 'Anthony Doerr',
+      isbn: '9781476746586',
+      genre: 'historical-fiction',
+    },
   ];
 
   for (const b of booksData) {
@@ -83,7 +163,9 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${genresData.length} genres and ${booksData.length} books.`);
+  console.log(
+    `Seeded ${genresData.length} genres and ${booksData.length} books.`,
+  );
 }
 
 main()

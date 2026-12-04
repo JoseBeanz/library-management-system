@@ -26,7 +26,9 @@ export default function BookGrid({ genreId, search }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err.response?.data?.message ?? err.message ?? 'Failed to load books');
+        setError(
+          err.response?.data?.message ?? err.message ?? 'Failed to load books',
+        );
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -61,7 +63,8 @@ export default function BookGrid({ genreId, search }) {
   if (books.length === 0) {
     return (
       <div className="rounded-md border border-gray-200 bg-gray-50 p-8 text-center text-gray-600">
-        No books matched your filters. Try clearing the search or picking a different genre.
+        No books matched your filters. Try clearing the search or picking a
+        different genre.
       </div>
     );
   }

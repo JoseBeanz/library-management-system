@@ -15,7 +15,10 @@ function isContractFile(name: string): boolean {
   return name.endsWith('.json') || name.endsWith('.d.ts');
 }
 
-async function findMigrationFiles(dir: string, found: string[] = []): Promise<string[]> {
+async function findMigrationFiles(
+  dir: string,
+  found: string[] = [],
+): Promise<string[]> {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory() && !SKIP_DIRS.has(entry.name)) {
@@ -39,7 +42,8 @@ function sortKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (!isObject(value)) return value;
   const sorted: Record<string, unknown> = {};
-  for (const key of Object.keys(value).sort()) sorted[key] = sortKeys(value[key]);
+  for (const key of Object.keys(value).sort())
+    sorted[key] = sortKeys(value[key]);
   return sorted;
 }
 
@@ -73,7 +77,10 @@ function renameInJson(text: string): string | undefined {
     if (!keys.some((key) => RENAMES.has(key))) continue;
     entry['ref'] = sortKeys(
       Object.fromEntries(
-        Object.entries(entry['ref']).map(([key, value]) => [RENAMES.get(key) ?? key, value]),
+        Object.entries(entry['ref']).map(([key, value]) => [
+          RENAMES.get(key) ?? key,
+          value,
+        ]),
       ),
     );
     changed = true;
@@ -98,18 +105,23 @@ interface Span {
 
 function closingQuote(text: string, start: number): number {
   let i = start + 1;
-  while (i < text.length && text[i] !== text[start]) i += text[i] === '\\' ? 2 : 1;
+  while (i < text.length && text[i] !== text[start])
+    i += text[i] === '\\' ? 2 : 1;
   return i;
 }
 
 function commentEnd(text: string, start: number): number {
   const end =
-    text[start + 1] === '/' ? text.indexOf('\n', start) : text.indexOf('*/', start + 2) + 1;
+    text[start + 1] === '/'
+      ? text.indexOf('\n', start)
+      : text.indexOf('*/', start + 2) + 1;
   return end > start ? end : text.length;
 }
 
 function isDefaultElement(open: readonly OpenBlock[]): boolean {
-  const members = open.slice(-DEFAULT_ELEMENT_PATH.length).map((block) => block.member);
+  const members = open
+    .slice(-DEFAULT_ELEMENT_PATH.length)
+    .map((block) => block.member);
   return members.join('/') === DEFAULT_ELEMENT_PATH.join('/');
 }
 
@@ -123,8 +135,11 @@ function executionDefaultRefs(text: string): Span[] {
     } else if (char === '/' && (text[i + 1] === '/' || text[i + 1] === '*')) {
       i = commentEnd(text, i);
     } else if (char === '{' || char === '[') {
-      const member = MEMBER_BEFORE_OPENER.exec(text.slice(Math.max(0, i - 64), i))?.[1] ?? '';
-      const isDefaultRef = char === '{' && member === 'ref' && isDefaultElement(open);
+      const member =
+        MEMBER_BEFORE_OPENER.exec(text.slice(Math.max(0, i - 64), i))?.[1] ??
+        '';
+      const isDefaultRef =
+        char === '{' && member === 'ref' && isDefaultElement(open);
       open.push({ member, start: i, isDefaultRef });
     } else if (char === '}' || char === ']') {
       const block = open.pop();
@@ -138,7 +153,10 @@ function renameRefMembers(block: string): string {
   const members = [...block.matchAll(REF_MEMBER)];
   if (!members.some(([, key = '']) => RENAMES.has(key))) return block;
   const sorted = members
-    .map(([, key = '', value = '']) => `readonly ${RENAMES.get(key) ?? key}: ${value}`)
+    .map(
+      ([, key = '', value = '']) =>
+        `readonly ${RENAMES.get(key) ?? key}: ${value}`,
+    )
     .sort();
   let i = 0;
   return block.replace(REF_MEMBER, () => sorted[i++] ?? '');
@@ -154,7 +172,10 @@ function renameInDts(text: string): string {
 }
 
 async function replaceFile(path: string, content: string): Promise<void> {
-  const temporary = join(dirname(path), `.${basename(path)}.${process.pid}.tmp`);
+  const temporary = join(
+    dirname(path),
+    `.${basename(path)}.${process.pid}.tmp`,
+  );
   try {
     await writeFile(temporary, content, 'utf-8');
     await rename(temporary, path);
@@ -170,7 +191,9 @@ async function main(): Promise<void> {
   let unparseable = 0;
   for (const path of files.sort()) {
     const before = await readFile(path, 'utf-8');
-    const after = path.endsWith('.json') ? renameInJson(before) : renameInDts(before);
+    const after = path.endsWith('.json')
+      ? renameInJson(before)
+      : renameInDts(before);
     if (after === undefined) {
       unparseable += 1;
       console.log(`NOT JSON ${relative(projectRoot, path)}`);
@@ -178,14 +201,18 @@ async function main(): Promise<void> {
     }
     if (after === before) continue;
     changed += 1;
-    console.log(`${check ? 'WOULD FIX' : 'FIXED'} ${relative(projectRoot, path)}`);
+    console.log(
+      `${check ? 'WOULD FIX' : 'FIXED'} ${relative(projectRoot, path)}`,
+    );
     if (!check) await replaceFile(path, after);
   }
   console.log(
     `${files.length} file(s) under migrations/ scanned, ${changed} ${check ? 'need' : 'got'} the rename.`,
   );
   if (unparseable > 0) {
-    console.log(`${unparseable} .json file(s) could not be parsed; check them by hand.`);
+    console.log(
+      `${unparseable} .json file(s) could not be parsed; check them by hand.`,
+    );
   }
   if (unparseable > 0 || (check && changed > 0)) process.exit(1);
 }

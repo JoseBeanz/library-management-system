@@ -82,12 +82,25 @@ function readModelStart(lines, index) {
     if (!BLANK_OR_COMMENT.test(rest)) return undefined;
     const braceAt = nextNonBlankIndex(lines, index);
     const next = lines[braceAt];
-    if (next === undefined || !OPEN_BRACE_LINE.test(stripCr(next))) return undefined;
-    return { indent, modelName, bodyStart: braceAt + 1, inlineBody: '', singleLine: false };
+    if (next === undefined || !OPEN_BRACE_LINE.test(stripCr(next)))
+      return undefined;
+    return {
+      indent,
+      modelName,
+      bodyStart: braceAt + 1,
+      inlineBody: '',
+      singleLine: false,
+    };
   }
   const closeAt = closingBraceIndex(rest);
   if (closeAt !== -1) {
-    return { indent, modelName, bodyStart: index + 1, inlineBody: rest, singleLine: true };
+    return {
+      indent,
+      modelName,
+      bodyStart: index + 1,
+      inlineBody: rest,
+      singleLine: true,
+    };
   }
   return {
     indent,
@@ -180,7 +193,11 @@ export function addModelMapsWithReport(source) {
     }
     const body = [start.inlineBody, ...lines.slice(start.bodyStart, close)];
     out.push(...lines.slice(i, close));
-    if (!body.some((line) => MAP_ATTRIBUTE.test(line) || BASE_ATTRIBUTE.test(line))) {
+    if (
+      !body.some(
+        (line) => MAP_ATTRIBUTE.test(line) || BASE_ATTRIBUTE.test(line),
+      )
+    ) {
       const indent = bodyIndent(lines, start.bodyStart, close, start.indent);
       out.push(`${indent}@@map("${lowerFirst(start.modelName)}")${newline}`);
       mapped.push(start.modelName);
@@ -238,7 +255,9 @@ async function main() {
     if (result.source !== before) {
       writeFileSync(file, result.source);
       for (const modelName of result.mapped) {
-        stdout.write(`${file}: model ${modelName} -> @@map("${lowerFirst(modelName)}")\n`);
+        stdout.write(
+          `${file}: model ${modelName} -> @@map("${lowerFirst(modelName)}")\n`,
+        );
       }
       mappedCount += result.mapped.length;
     }

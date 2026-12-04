@@ -1,18 +1,44 @@
 {
-  "info": { "name": "Library Management System", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "info": {
+    "name": "Library Management System",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
   "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }],
   "item": [
     {
       "name": "Auth",
       "item": [
-        { "name": "Login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"email\":\"librarian@library.test\",\"password\":\"password123\"}" } } }
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"librarian@library.test\",\"password\":\"password123\"}"
+            }
+          }
+        }
       ]
     },
     {
       "name": "Books",
       "item": [
-        { "name": "Get All", "request": { "method": "GET", "url": "{{baseUrl}}/books" } },
-        { "name": "Create", "request": { "method": "POST", "url": "{{baseUrl}}/books", "body": { "mode": "raw", "raw": "{\"title\":\"Test\",\"author\":\"Test\",\"isbn\":\"123\",\"totalCopies\":1,\"genreId\":1}" } } }
+        {
+          "name": "Get All",
+          "request": { "method": "GET", "url": "{{baseUrl}}/books" }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/books",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Test\",\"author\":\"Test\",\"isbn\":\"123\",\"totalCopies\":1,\"genreId\":1}"
+            }
+          }
+        }
       ]
     }
   ]

@@ -1,5 +1,8 @@
 import { Routes, Route, Link, useNavigate } from 'react-router-dom';
-import { ReadingListProvider, useReadingList } from './context/ReadingListContext';
+import {
+  ReadingListProvider,
+  useReadingList,
+} from './context/ReadingListContext';
 import ProtectedRoute from './components/ProtectedRoute';
 
 // Pages
@@ -28,12 +31,23 @@ function Navigation() {
         <div className="flex justify-between h-16 items-center">
           {/* Left side: Logo and Links */}
           <div className="flex items-center gap-8">
-            <Link to="/" className="text-xl font-bold text-indigo-600 tracking-tight flex items-center gap-2">
+            <Link
+              to="/"
+              className="text-xl font-bold text-indigo-600 tracking-tight flex items-center gap-2"
+            >
               <span>📚</span> My Library
             </Link>
             <div className="hidden md:flex gap-6">
-              <Link to="/" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Catalog</Link>
-              <Link to="/reading-list" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors flex items-center gap-2">
+              <Link
+                to="/"
+                className="text-slate-600 hover:text-indigo-600 font-medium transition-colors"
+              >
+                Catalog
+              </Link>
+              <Link
+                to="/reading-list"
+                className="text-slate-600 hover:text-indigo-600 font-medium transition-colors flex items-center gap-2"
+              >
                 Reading List
                 {readingList.length > 0 && (
                   <span className="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded-full">
@@ -41,9 +55,19 @@ function Navigation() {
                   </span>
                 )}
               </Link>
-              <Link to="/bookings" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Book a Space</Link>
+              <Link
+                to="/bookings"
+                className="text-slate-600 hover:text-indigo-600 font-medium transition-colors"
+              >
+                Book a Space
+              </Link>
               {token && (
-                <Link to="/admin/requests" className="text-slate-600 hover:text-indigo-600 font-medium transition-colors">Admin</Link>
+                <Link
+                  to="/admin/requests"
+                  className="text-slate-600 hover:text-indigo-600 font-medium transition-colors"
+                >
+                  Admin
+                </Link>
               )}
             </div>
           </div>
@@ -59,7 +83,10 @@ function Navigation() {
               </button>
             ) : (
               <>
-                <Link to="/login" className="text-slate-600 hover:text-indigo-600 font-medium text-sm transition-colors">
+                <Link
+                  to="/login"
+                  className="text-slate-600 hover:text-indigo-600 font-medium text-sm transition-colors"
+                >
                   Log in
                 </Link>
                 <Link
@@ -91,17 +118,34 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/reading-list" element={<ReadingListPage />} />
-            
+
             {/* Protected Routes */}
-            <Route path="/bookings" element={<ProtectedRoute><SpaceBookingPage /></ProtectedRoute>} />
-            <Route path="/admin/requests" element={<ProtectedRoute><AdminBorrowRequests /></ProtectedRoute>} />
+            <Route
+              path="/bookings"
+              element={
+                <ProtectedRoute>
+                  <SpaceBookingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/requests"
+              element={
+                <ProtectedRoute>
+                  <AdminBorrowRequests />
+                </ProtectedRoute>
+              }
+            />
           </Routes>
         </main>
 
         {/* Footer */}
         <footer className="bg-white border-t border-slate-200 py-6 mt-auto">
           <div className="max-w-7xl mx-auto px-4 text-center text-slate-500 text-sm">
-            <p>© {new Date().getFullYear()} Library Management System. Built for SDG 4: Quality Education.</p>
+            <p>
+              © {new Date().getFullYear()} Library Management System. Built for
+              SDG 4: Quality Education.
+            </p>
           </div>
         </footer>
       </div>

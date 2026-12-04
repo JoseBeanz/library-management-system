@@ -5,7 +5,7 @@ export default function ReviewSection({ bookId }) {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  
+
   // Form state
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -16,7 +16,8 @@ export default function ReviewSection({ bookId }) {
 
   // Fetch reviews on mount
   useEffect(() => {
-    api.get(`/books/${bookId}/reviews`)
+    api
+      .get(`/books/${bookId}/reviews`)
       .then((res) => setReviews(res.data))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -28,12 +29,15 @@ export default function ReviewSection({ bookId }) {
       setSubmitError('You must be logged in to leave a review.');
       return;
     }
-    
+
     setSubmitting(true);
     setSubmitError(null);
-    
+
     try {
-      const res = await api.post(`/books/${bookId}/reviews`, { rating, comment });
+      const res = await api.post(`/books/${bookId}/reviews`, {
+        rating,
+        comment,
+      });
       // Add the new review to the top of the list
       setReviews([res.data, ...reviews]);
       // Reset form
@@ -47,7 +51,8 @@ export default function ReviewSection({ bookId }) {
   };
 
   if (loading) return <p className="text-gray-500">Loading reviews...</p>;
-  if (error) return <p className="text-red-500">Error loading reviews: {error}</p>;
+  if (error)
+    return <p className="text-red-500">Error loading reviews: {error}</p>;
 
   return (
     <div className="mt-12 border-t pt-8">
@@ -57,10 +62,12 @@ export default function ReviewSection({ bookId }) {
       <div className="bg-gray-50 p-6 rounded-lg mb-8">
         <h3 className="text-lg font-semibold mb-4">Leave a Review</h3>
         {submitError && <p className="text-red-500 mb-4">{submitError}</p>}
-        
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Rating</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Rating
+            </label>
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
@@ -74,9 +81,11 @@ export default function ReviewSection({ bookId }) {
               ))}
             </div>
           </div>
-          
+
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Comment</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Comment
+            </label>
             <textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
@@ -86,7 +95,7 @@ export default function ReviewSection({ bookId }) {
               placeholder="What did you think of this book?"
             />
           </div>
-          
+
           <button
             type="submit"
             disabled={submitting}
@@ -103,11 +112,17 @@ export default function ReviewSection({ bookId }) {
           <p className="text-gray-500 italic">No reviews yet. Be the first!</p>
         ) : (
           reviews.map((review) => (
-            <div key={review.id} className="border rounded-lg p-4 bg-white shadow-sm">
+            <div
+              key={review.id}
+              className="border rounded-lg p-4 bg-white shadow-sm"
+            >
               <div className="flex items-center justify-between mb-2">
-                <span className="font-semibold text-gray-900">{review.user.name}</span>
+                <span className="font-semibold text-gray-900">
+                  {review.user.name}
+                </span>
                 <div className="text-yellow-400">
-                  {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+                  {'★'.repeat(review.rating)}
+                  {'☆'.repeat(5 - review.rating)}
                 </div>
               </div>
               <p className="text-gray-700">{review.comment}</p>

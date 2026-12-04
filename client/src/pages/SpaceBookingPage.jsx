@@ -37,7 +37,9 @@ export default function SpaceBookingPage() {
   if (submitted) {
     return (
       <div className="max-w-md">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Booking requested</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          Booking requested
+        </h1>
         <p className="text-gray-600">
           {SPACES.find((s) => s.id === form.spaceId)?.name} on {form.date} from{' '}
           {form.startTime} to {form.endTime}.
@@ -57,13 +59,17 @@ export default function SpaceBookingPage() {
 
   return (
     <div className="max-w-md">
-      <h1 className="text-2xl font-bold text-gray-900 mb-2">Book a study space</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-2">
+        Book a study space
+      </h1>
       <p className="text-sm text-gray-600 mb-6">
         Pick a space, a date, and a time range.
       </p>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Space</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Space
+          </label>
           <select
             name="spaceId"
             value={form.spaceId}
@@ -80,7 +86,9 @@ export default function SpaceBookingPage() {
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            Date
+          </label>
           <input
             type="date"
             name="date"
@@ -92,7 +100,9 @@ export default function SpaceBookingPage() {
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Start</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Start
+            </label>
             <input
               type="time"
               name="startTime"
@@ -103,7 +113,9 @@ export default function SpaceBookingPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">End</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              End
+            </label>
             <input
               type="time"
               name="endTime"

@@ -75,7 +75,8 @@ function closingEnd(source, open, openChar, closeChar) {
   for (let i = open; i < source.length; i += 1) {
     const ch = source[i];
     if (ch === '"' || ch === "'" || ch === '`') {
-      const end = ch === '`' ? source.indexOf('`', i + 1) + 1 : stringEnd(source, i);
+      const end =
+        ch === '`' ? source.indexOf('`', i + 1) + 1 : stringEnd(source, i);
       if (end <= 0) return -1;
       i = end - 1;
       continue;
@@ -153,13 +154,16 @@ export function printSqlLiteral(text) {
     return `${TAG}"${escaped}"`;
   }
   const fenced = text.replace(/\\(?=\\|$)/g, '\\\\');
-  return text.includes('\n') ? `${TAG}\`\n${fenced}\n\`` : `${TAG}\`${fenced}\``;
+  return text.includes('\n')
+    ? `${TAG}\`\n${fenced}\n\``
+    : `${TAG}\`${fenced}\``;
 }
 
 /** The quoted strings to rewrite, as `[start, end)` ranges of `source`. */
 function stringRanges(source) {
   const inert = inertRanges(source);
-  const isInert = (index) => inert.some(([start, end]) => index >= start && index < end);
+  const isInert = (index) =>
+    inert.some(([start, end]) => index >= start && index < end);
   const ranges = [];
   for (const match of source.matchAll(ATTRIBUTE_START)) {
     if (isInert(match.index)) continue;
@@ -178,7 +182,8 @@ function stringRanges(source) {
         const end = stringEnd(source, i);
         if (end === -1) break;
         const before = source.slice(argumentStart, i).trim();
-        if (depth === 0 && ATTRIBUTE_ARGUMENT.test(before)) ranges.push([i, end]);
+        if (depth === 0 && ATTRIBUTE_ARGUMENT.test(before))
+          ranges.push([i, end]);
         i = end - 1;
         continue;
       }
@@ -254,7 +259,9 @@ async function filesMatching(patterns) {
 async function main() {
   const patterns = argv.slice(2);
   if (patterns.length === 0) {
-    stderr.write('usage: node rewrite-sql-strings.mjs <file-or-glob> [...more]\n');
+    stderr.write(
+      'usage: node rewrite-sql-strings.mjs <file-or-glob> [...more]\n',
+    );
     exit(2);
   }
   for (const file of await filesMatching(patterns)) {

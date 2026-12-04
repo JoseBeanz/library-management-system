@@ -16,7 +16,13 @@
 // when TypeScript is not installed or an argument is wrong. It skips node_modules, dist, build and every directory whose
 // name starts with a dot, such as .git, .agents or .claude, and links that lead nowhere.
 
-import { readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import {
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import type * as TS from 'typescript';
@@ -49,17 +55,25 @@ interface MovedCall {
 
 type Outcome =
   | { readonly kind: 'unchanged' }
-  | { readonly kind: 'rewritten'; readonly source: string; readonly exported: boolean }
+  | {
+      readonly kind: 'rewritten';
+      readonly source: string;
+      readonly exported: boolean;
+    }
   | { readonly kind: 'refused'; readonly reason: string };
 
 function staticEntryOf(specifier: string): string | undefined {
   const facade = FACADE_ENTRY.exec(specifier);
   if (facade !== null) return `@prisma/orm-${facade[1]}/static`;
-  return specifier === SUPABASE_ENTRY ? '@prisma/orm-postgres/static' : undefined;
+  return specifier === SUPABASE_ENTRY
+    ? '@prisma/orm-postgres/static'
+    : undefined;
 }
 
 function specifierOf(ts: typeof TS, statement: TS.ImportDeclaration): string {
-  return ts.isStringLiteral(statement.moduleSpecifier) ? statement.moduleSpecifier.text : '';
+  return ts.isStringLiteral(statement.moduleSpecifier)
+    ? statement.moduleSpecifier.text
+    : '';
 }
 
 function compareSpecifiers(left: string, right: string): number {
@@ -73,7 +87,8 @@ function factoriesOf(ts: typeof TS, imports: readonly TS.ImportDeclaration[]) {
   for (const statement of imports) {
     const clause = statement.importClause;
     const staticEntry = staticEntryOf(specifierOf(ts, statement));
-    if (clause === undefined || clause.isTypeOnly || staticEntry === undefined) continue;
+    if (clause === undefined || clause.isTypeOnly || staticEntry === undefined)
+      continue;
     if (clause.name !== undefined) factories.set(clause.name.text, staticEntry);
     const bindings = clause.namedBindings;
     if (bindings === undefined || !ts.isNamedImports(bindings)) continue;
@@ -97,13 +112,17 @@ function topLevelNames(ts: typeof TS, sourceFile: TS.SourceFile) {
       const bindings = clause?.namedBindings;
       if (bindings !== undefined && ts.isNamespaceImport(bindings))
         imported.add(bindings.name.text);
-      else for (const element of bindings?.elements ?? []) imported.add(element.name.text);
+      else
+        for (const element of bindings?.elements ?? [])
+          imported.add(element.name.text);
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        for (const name of bindingNames(ts, declaration.name)) declared.add(name);
+        for (const name of bindingNames(ts, declaration.name))
+          declared.add(name);
       }
     } else if (
-      (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
+      (ts.isFunctionDeclaration(statement) ||
+        ts.isClassDeclaration(statement)) &&
       statement.name !== undefined
     ) {
       declared.add(statement.name.text);
@@ -112,7 +131,10 @@ function topLevelNames(ts: typeof TS, sourceFile: TS.SourceFile) {
   return { imported, declared };
 }
 
-function bindingIdentifiers(ts: typeof TS, name: TS.BindingName): TS.Identifier[] {
+function bindingIdentifiers(
+  ts: typeof TS,
+  name: TS.BindingName,
+): TS.Identifier[] {
   if (ts.isIdentifier(name)) return [name];
   return name.elements.flatMap((element) =>
     ts.isOmittedExpression(element) ? [] : bindingIdentifiers(ts, element.name),
@@ -134,9 +156,15 @@ function bindingsOf(ts: typeof TS, root: TS.Node, wanted: string): TS.Node[] {
   return found;
 }
 
-function ownBindingOf(ts: typeof TS, node: TS.Node, wanted: string): TS.Node | undefined {
+function ownBindingOf(
+  ts: typeof TS,
+  node: TS.Node,
+  wanted: string,
+): TS.Node | undefined {
   if (ts.isVariableDeclaration(node) || ts.isParameter(node)) {
-    return bindingIdentifiers(ts, node.name).find((name) => name.text === wanted);
+    return bindingIdentifiers(ts, node.name).find(
+      (name) => name.text === wanted,
+    );
   }
   if (
     (ts.isFunctionDeclaration(node) ||
@@ -177,9 +205,13 @@ function isTopLevelVariable(ts: typeof TS, identifier: TS.Node): boolean {
   );
 }
 
-function topLevelStatementOf(ts: typeof TS, node: TS.Node): TS.Node | undefined {
+function topLevelStatementOf(
+  ts: typeof TS,
+  node: TS.Node,
+): TS.Node | undefined {
   let current = node;
-  while (current.parent !== undefined && !ts.isSourceFile(current.parent)) current = current.parent;
+  while (current.parent !== undefined && !ts.isSourceFile(current.parent))
+    current = current.parent;
   return current.parent === undefined ? undefined : current;
 }
 
@@ -191,10 +223,15 @@ function destructuredContractEdit(
   exported: boolean,
 ): { readonly binding: TS.Node; readonly edit: Edit } | undefined {
   const declaration = call.parent;
-  if (!ts.isVariableDeclaration(declaration) || declaration.initializer !== call) return undefined;
+  if (
+    !ts.isVariableDeclaration(declaration) ||
+    declaration.initializer !== call
+  )
+    return undefined;
   const pattern = declaration.name;
   if (!ts.isObjectBindingPattern(pattern)) return undefined;
-  if (pattern.elements.some((element) => element.dotDotDotToken !== undefined)) return undefined;
+  if (pattern.elements.some((element) => element.dotDotDotToken !== undefined))
+    return undefined;
   const index = pattern.elements.findIndex(
     (element) =>
       element.propertyName === undefined &&
@@ -207,7 +244,10 @@ function destructuredContractEdit(
   const statement = declaration.parent.parent;
   const isExported =
     ts.isVariableStatement(statement) &&
-    (ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false);
+    (ts
+      .getModifiers(statement)
+      ?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ??
+      false);
   if (isExported && !exported) return undefined;
   if (pattern.elements.length === 1) {
     if (
@@ -218,15 +258,27 @@ function destructuredContractEdit(
       return undefined;
     return {
       binding: element.name,
-      edit: { start: statement.getStart(sourceFile), end: call.getStart(sourceFile), text: '' },
+      edit: {
+        start: statement.getStart(sourceFile),
+        end: call.getStart(sourceFile),
+        text: '',
+      },
     };
   }
   const next = pattern.elements[index + 1];
   const previous = pattern.elements[index - 1];
   const edit =
     next !== undefined
-      ? { start: element.getStart(sourceFile), end: next.getStart(sourceFile), text: '' }
-      : { start: previous?.end ?? element.getStart(sourceFile), end: element.end, text: '' };
+      ? {
+          start: element.getStart(sourceFile),
+          end: next.getStart(sourceFile),
+          text: '',
+        }
+      : {
+          start: previous?.end ?? element.getStart(sourceFile),
+          end: element.end,
+          text: '',
+        };
   return { binding: element.name, edit };
 }
 
@@ -246,17 +298,24 @@ function isReference(ts: typeof TS, identifier: TS.Identifier): boolean {
 function identifiersIn(ts: typeof TS, node: TS.Node): string[] {
   const names: string[] = [];
   const visit = (child: TS.Node): void => {
-    if (ts.isIdentifier(child) && isReference(ts, child)) names.push(child.text);
+    if (ts.isIdentifier(child) && isReference(ts, child))
+      names.push(child.text);
     ts.forEachChild(child, visit);
   };
   visit(node);
   return names;
 }
 
-function contractJsonProperty(ts: typeof TS, object: TS.ObjectLiteralExpression) {
+function contractJsonProperty(
+  ts: typeof TS,
+  object: TS.ObjectLiteralExpression,
+) {
   return object.properties.find(
-    (property): property is TS.ShorthandPropertyAssignment | TS.PropertyAssignment =>
-      (ts.isShorthandPropertyAssignment(property) || ts.isPropertyAssignment(property)) &&
+    (
+      property,
+    ): property is TS.ShorthandPropertyAssignment | TS.PropertyAssignment =>
+      (ts.isShorthandPropertyAssignment(property) ||
+        ts.isPropertyAssignment(property)) &&
       (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) &&
       property.name.text === 'contractJson',
   );
@@ -279,7 +338,11 @@ function movedCalls(
           : undefined;
       if (staticEntry !== undefined && property !== undefined) {
         const edits: Edit[] = [
-          { start: property.getStart(sourceFile), end: property.end, text: 'contract' },
+          {
+            start: property.getStart(sourceFile),
+            end: property.end,
+            text: 'contract',
+          },
         ];
         const typeArguments = node.typeArguments;
         if (typeArguments !== undefined) {
@@ -317,7 +380,11 @@ function importEdit(
   sourceFile: TS.SourceFile,
   imports: readonly TS.ImportDeclaration[],
   staticEntry: string,
-  style: { readonly quote: string; readonly semicolon: string; readonly eol: string },
+  style: {
+    readonly quote: string;
+    readonly semicolon: string;
+    readonly eol: string;
+  },
 ): Edit | { readonly after: string } {
   const existing = imports.find(
     (statement) =>
@@ -330,7 +397,11 @@ function importEdit(
   if (bindings !== undefined && ts.isNamedImports(bindings)) {
     const first = bindings.elements[0];
     return first === undefined
-      ? { start: bindings.getStart(sourceFile), end: bindings.end, text: '{ contractFromJson }' }
+      ? {
+          start: bindings.getStart(sourceFile),
+          end: bindings.end,
+          text: '{ contractFromJson }',
+        }
       : {
           start: first.getStart(sourceFile),
           end: first.getStart(sourceFile),
@@ -338,7 +409,11 @@ function importEdit(
         };
   }
   if (clause?.name !== undefined && bindings === undefined) {
-    return { start: clause.name.end, end: clause.name.end, text: ', { contractFromJson }' };
+    return {
+      start: clause.name.end,
+      end: clause.name.end,
+      text: ', { contractFromJson }',
+    };
   }
   const line = `import { contractFromJson } from ${style.quote}${staticEntry}${style.quote}${style.semicolon}`;
   const before = imports.find(
@@ -351,7 +426,11 @@ function importEdit(
   return { start: at, end: at, text: `${line}${style.eol}` };
 }
 
-export function moveFile(ts: typeof TS, fileName: string, source: string): Outcome {
+export function moveFile(
+  ts: typeof TS,
+  fileName: string,
+  source: string,
+): Outcome {
   const sourceFile = ts.createSourceFile(
     fileName,
     source,
@@ -366,7 +445,8 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
     return DETECTION.test(source)
       ? {
           kind: 'refused',
-          reason: 'it passes contractJson to a client in a form the script cannot read',
+          reason:
+            'it passes contractJson to a client in a form the script cannot read',
         }
       : { kind: 'unchanged' };
   }
@@ -380,7 +460,8 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
   ) {
     return {
       kind: 'refused',
-      reason: 'its clients use different contracts; give each its own contractFromJson value',
+      reason:
+        'its clients use different contracts; give each its own contractFromJson value',
     };
   }
   const names = topLevelNames(ts, sourceFile);
@@ -388,7 +469,9 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
   const inner = first.jsonNames.find(
     (name) =>
       topLevelStatement !== undefined &&
-      bindingsOf(ts, topLevelStatement, name).some((found) => !isTopLevelVariable(ts, found)),
+      bindingsOf(ts, topLevelStatement, name).some(
+        (found) => !isTopLevelVariable(ts, found),
+      ),
   );
   if (inner !== undefined) {
     return {
@@ -398,13 +481,17 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
   }
   const exported = !hasDefaultExport(ts, sourceFile);
   const destructured = calls
-    .map((call) => destructuredContractEdit(ts, sourceFile, call.node, exported))
+    .map((call) =>
+      destructuredContractEdit(ts, sourceFile, call.node, exported),
+    )
     .filter((found) => found !== undefined);
   const binding = bindingsOf(ts, sourceFile, 'contract').find(
     (found) => !destructured.some((entry) => entry.binding === found),
   );
   if (binding !== undefined) {
-    const line = sourceFile.getLineAndCharacterOfPosition(binding.getStart(sourceFile)).line + 1;
+    const line =
+      sourceFile.getLineAndCharacterOfPosition(binding.getStart(sourceFile))
+        .line + 1;
     return {
       kind: 'refused',
       reason: ts.isExportSpecifier(binding.parent)
@@ -427,7 +514,9 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
   const firstImport = imports[0];
   const firstImportText = firstImport?.getText(sourceFile) ?? '';
   const style = {
-    quote: firstImport?.moduleSpecifier.getText(sourceFile).startsWith('"') ? '"' : "'",
+    quote: firstImport?.moduleSpecifier.getText(sourceFile).startsWith('"')
+      ? '"'
+      : "'",
     semicolon: firstImportText.endsWith(';') ? ';' : '',
     eol: source.includes('\r\n') ? '\r\n' : '\n',
   };
@@ -435,12 +524,19 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
     ...calls.flatMap((call) => call.edits),
     ...destructured.map((entry) => entry.edit),
   ];
-  const staticImport = importEdit(ts, sourceFile, imports, first.staticEntry, style);
+  const staticImport = importEdit(
+    ts,
+    sourceFile,
+    imports,
+    first.staticEntry,
+    style,
+  );
   const importedAfter = 'after' in staticImport ? staticImport.after : '';
   if ('start' in staticImport) edits.push(staticImport);
 
   let afterImports = lastImport.end;
-  while (source[afterImports] === '\r' || source[afterImports] === '\n') afterImports++;
+  while (source[afterImports] === '\r' || source[afterImports] === '\n')
+    afterImports++;
   const declaration = `${exported ? 'export ' : ''}const contract = contractFromJson${first.typeArguments}(${first.json})${style.semicolon}`;
   edits.push({
     start: lastImport.end,
@@ -449,7 +545,9 @@ export function moveFile(ts: typeof TS, fileName: string, source: string): Outco
   });
 
   let moved = source;
-  for (const edit of [...edits].sort((left, right) => right.start - left.start)) {
+  for (const edit of [...edits].sort(
+    (left, right) => right.start - left.start,
+  )) {
     moved = moved.slice(0, edit.start) + edit.text + moved.slice(edit.end);
   }
   return { kind: 'rewritten', source: moved, exported };
@@ -462,15 +560,22 @@ function hasDefaultExport(ts: typeof TS, sourceFile: TS.SourceFile): boolean {
       (ts.isExportDeclaration(statement) &&
         statement.exportClause !== undefined &&
         ts.isNamedExports(statement.exportClause) &&
-        statement.exportClause.elements.some((element) => element.name.text === 'default')) ||
+        statement.exportClause.elements.some(
+          (element) => element.name.text === 'default',
+        )) ||
       (ts.canHaveModifiers(statement) &&
-        (ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) ??
+        (ts
+          .getModifiers(statement)
+          ?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword) ??
           false)),
   );
 }
 
 function isTestPath(path: string): boolean {
-  return TEST_FILE.test(path) || path.split(/[\\/]/).some((part) => TEST_DIRECTORIES.has(part));
+  return (
+    TEST_FILE.test(path) ||
+    path.split(/[\\/]/).some((part) => TEST_DIRECTORIES.has(part))
+  );
 }
 
 function isDirectory(path: string): boolean {
@@ -499,8 +604,12 @@ function sourceFiles(root: string): string[] {
     visited.add(realDirectory);
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const path = join(directory, entry.name);
-      if (entry.isDirectory() || (entry.isSymbolicLink() && isDirectory(path))) {
-        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.')) visit(path);
+      if (
+        entry.isDirectory() ||
+        (entry.isSymbolicLink() && isDirectory(path))
+      ) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name) && !entry.name.startsWith('.'))
+          visit(path);
       } else if (
         (entry.isFile() || (entry.isSymbolicLink() && isFile(path))) &&
         SOURCE_FILE.test(entry.name) &&
@@ -515,7 +624,10 @@ function sourceFiles(root: string): string[] {
   return [...found.values()];
 }
 
-function loadTypeScript(root: string, explicit: string | undefined): typeof TS | undefined {
+function loadTypeScript(
+  root: string,
+  explicit: string | undefined,
+): typeof TS | undefined {
   const require = createRequire(join(root, 'package.json'));
   try {
     return require(explicit ?? 'typescript');
@@ -545,9 +657,11 @@ function parseArgs(args: readonly string[]): {
     } else if (arg.startsWith('-')) errors.push(`${arg}: unknown option`);
     else positional.push(arg);
   }
-  if (positional.length > 1) errors.push(`expected one project root, got ${positional.length}`);
+  if (positional.length > 1)
+    errors.push(`expected one project root, got ${positional.length}`);
   const root = resolve(positional[0] ?? process.cwd());
-  if (errors.length === 0 && !isDirectory(root)) errors.push(`${root}: not a directory`);
+  if (errors.length === 0 && !isDirectory(root))
+    errors.push(`${root}: not a directory`);
   if (errors.length > 0) errors.push(USAGE);
   return { root, typescript, errors };
 }
