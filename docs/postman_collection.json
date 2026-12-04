@@ -1,71 +1,18 @@
 {
-  "info": {
-    "name": "Library Management System - Week 2",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "variable": [
-    { "key": "baseUrl", "value": "http://localhost:3000" },
-    { "key": "token", "value": "" },
-    { "key": "bookId", "value": "1" },
-    { "key": "genreId", "value": "1" }
-  ],
+  "info": { "name": "Library Management System", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:3000" }],
   "item": [
     {
       "name": "Auth",
       "item": [
-        {
-          "name": "Register",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": "{{baseUrl}}/auth/register",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"patron@example.com\",\n  \"password\": \"password123\",\n  \"name\": \"New Patron\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Login",
-          "event": [{
-            "listen": "test",
-            "script": {
-              "exec": [
-                "const res = pm.response.json();",
-                "if (res.accessToken) { pm.collectionVariables.set('token', res.accessToken); }"
-              ]
-            }
-          }],
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": "{{baseUrl}}/auth/login",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"librarian@library.test\",\n  \"password\": \"password123\"\n}"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "Genres",
-      "item": [
-        { "name": "Create Genre", "request": { "method": "POST", "header": [{"key":"Content-Type","value":"application/json"}], "url": "{{baseUrl}}/genres", "body": {"mode":"raw","raw":"{\n  \"name\": \"Poetry\",\n  \"slug\": \"poetry\"\n}"} } },
-        { "name": "List Genres", "request": { "method": "GET", "url": "{{baseUrl}}/genres" } },
-        { "name": "Get Genre", "request": { "method": "GET", "url": "{{baseUrl}}/genres/{{genreId}}" } },
-        { "name": "Update Genre", "request": { "method": "PATCH", "header": [{"key":"Content-Type","value":"application/json"}], "url": "{{baseUrl}}/genres/{{genreId}}", "body": {"mode":"raw","raw":"{\n  \"name\": \"Updated Poetry\"\n}"} } },
-        { "name": "Delete Genre", "request": { "method": "DELETE", "url": "{{baseUrl}}/genres/{{genreId}}" } }
+        { "name": "Login", "request": { "method": "POST", "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\"email\":\"librarian@library.test\",\"password\":\"password123\"}" } } }
       ]
     },
     {
       "name": "Books",
       "item": [
-        { "name": "Create Book (Librarian)", "request": { "method": "POST", "header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{token}}"}], "url": "{{baseUrl}}/books", "body": {"mode":"raw","raw":"{\n  \"title\": \"New Book\",\n  \"author\": \"Some Author\",\n  \"isbn\": \"9780000000001\",\n  \"totalCopies\": 3,\n  \"genreId\": 1\n}"} } },
-        { "name": "List Books (filter+search+page)", "request": { "method": "GET", "url": "{{baseUrl}}/books?genreId=1&search=dune&page=1&limit=10" } },
-        { "name": "Get Book", "request": { "method": "GET", "url": "{{baseUrl}}/books/{{bookId}}" } },
-        { "name": "Update Book (Librarian)", "request": { "method": "PATCH", "header": [{"key":"Content-Type","value":"application/json"},{"key":"Authorization","value":"Bearer {{token}}"}], "url": "{{baseUrl}}/books/{{bookId}}", "body": {"mode":"raw","raw":"{\n  \"totalCopies\": 5\n}"} } },
-        { "name": "Delete Book (Librarian)", "request": { "method": "DELETE", "header": [{"key":"Authorization","value":"Bearer {{token}}"}], "url": "{{baseUrl}}/books/{{bookId}}" } }
+        { "name": "Get All", "request": { "method": "GET", "url": "{{baseUrl}}/books" } },
+        { "name": "Create", "request": { "method": "POST", "url": "{{baseUrl}}/books", "body": { "mode": "raw", "raw": "{\"title\":\"Test\",\"author\":\"Test\",\"isbn\":\"123\",\"totalCopies\":1,\"genreId\":1}" } } }
       ]
     }
   ]

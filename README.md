@@ -1,36 +1,73 @@
-# Library Management System
+# 📚 Library Management System
 
-## Schema Decisions
+A full-stack library catalog, borrowing, and space booking platform built to support **UN Sustainable Development Goal 4: Quality Education**. The system ensures equitable access to knowledge by providing a seamless digital catalog, borrowing workflow, and community learning space reservations.
 
-### Why `Book` references `Genre` via `genreId` instead of embedding it
+## 🚀 Live Deployed URLs
+- **Frontend Application:** [Insert your Vercel/Netlify URL here, e.g., https://library-client.vercel.app]
+- **Backend API:** [Insert your Render/Railway URL here, e.g., https://library-api.onrender.com]
 
-**1. Single source of truth for genres.**
-A genre is a first-class entity shared by many books. If genres were embedded inside each
-`Book` document (the document-database approach), renaming "Sci-Fi" to "Science Fiction"
-would require updating every book that carries a copy of that string. With a foreign key,
-there is exactly one `Genre` row and every `Book` points at it — one update propagates
-everywhere.
+## ✨ Features
 
-**2. Referential integrity is enforced by the database.**
-The `@relation(fields: [genreId], references: [id])` constraint means PostgreSQL itself
-rejects a `Book` whose `genreId` doesn't exist. An embedded genre is just a string with no
-guarantee it matches anything.
+### Core Features
+- **Catalog Browsing:** Search by title/author, filter by genre, and paginate through the collection.
+- **Authentication:** Secure JWT-based login and registration with role-based access (Patron vs. Librarian).
+- **Reading List:** Persisted locally via Context API and `localStorage`, allowing users to save books for later.
+- **Borrow Tracking:** Patrons can request books. Librarians can approve requests, mark them as borrowed, and process returns with automatic fine calculation for late returns.
+- **Space Booking:** Patrons can reserve study rooms. The backend runs a strict overlap conflict check to prevent double-booking.
+- **Admin Dashboard:** Librarian-only routes to manage books, borrow requests, and view space bookings.
 
-**3. Efficient querying and listing.**
-`prisma.genre.findMany({ include: { books: true } })` walks the relation in one query.
-Filtering books by genre is a cheap indexed lookup on `genreId`, not a scan-and-match
-against embedded text.
+### Advanced Feature (SDG 4 Alignment)
+- **Book Reviews & Star Ratings:** Patrons can leave a 1–5 star rating and a written review on any book. The catalog visually displays the average rating, helping users discover quality educational resources.
 
-**4. Schema evolution.**
-Adding a field to `Genre` (e.g. `description`, `parentGenreId`) means changing one model.
-With embedding you'd either duplicate that field across every book or run a data migration
-over the whole collection.
+## 🛠 Tech Stack
+- **Frontend:** React 18, Vite, Tailwind CSS, React Router v6, Axios
+- **Backend:** NestJS, Prisma ORM, Passport (JWT)
+- **Database:** PostgreSQL (hosted on Supabase)
+- **Testing:** Jest (Unit), Supertest (E2E)
 
-### How this differs from a document database
+## 💻 Local Setup
 
-In a document store (e.g. MongoDB), the idiomatic choice is often to embed a genre object
-directly inside each book document, because reads are document-local and there are no joins.
-Prisma + PostgreSQL pushes you toward *normalization*: you declare the relation once and let
-the database enforce it. The trade-off is that you must think in terms of relations and
-migrations up front, but you gain type-safe joins, referential integrity, and no risk of
-your embedded copies drifting out of sync.
+### Prerequisites
+- Node.js (v18+)
+- PostgreSQL (or a hosted Supabase/Neon database)
+
+### 1. Backend (`/api`)
+1. `cd api`
+2. `npm install`
+3. Create a `.env` file based on `.env.example` and add your `DATABASE_URL` and a strong `JWT_SECRET`.
+4. Run database migrations: `npx prisma migrate dev`
+5. Seed the database (creates genres, books, spaces, and default users): `npx prisma db seed`
+6. Start the server: `npm run start:dev` (Runs on `http://localhost:3000`)
+
+### 2. Frontend (`/client`)
+1. Open a new terminal and `cd client`
+2. `npm install`
+3. Create a `.env` file based on `.env.example` and set `VITE_API_URL=http://localhost:3000`
+4. Start the dev server: `npm run dev` (Runs on `http://localhost:5173`)
+
+### 🔐 Default Test Accounts (from Seed)
+- **Librarian:** `librarian@library.test` / `password123`
+- **Patron:** `patron@library.test` / `password123`
+
+## 📸 Screenshots
+
+*(Replace these placeholder image links with actual screenshots from your running app)*
+
+**Catalog & Search**
+![Catalog](https://via.placeholder.com/800x400?text=Catalog+Page)
+
+**Book Detail & Reviews (Advanced Feature)**
+![Book Detail](https://via.placeholder.com/800x400?text=Book+Detail+with+Reviews)
+
+**Space Booking**
+![Space Booking](https://via.placeholder.com/800x400?text=Space+Booking+Form)
+
+**Admin Dashboard**
+![Admin Dashboard](https://via.placeholder.com/800x400?text=Admin+Borrow+Requests)
+
+## 🧪 Testing
+To run the backend unit tests and E2E tests:
+```bash
+cd api
+npm run test       # Unit tests (e.g., fine calculator)
+npm run test:e2e   # E2E tests (auth, route protection)
