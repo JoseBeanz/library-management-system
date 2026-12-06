@@ -1,83 +1,88 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { api } from '../lib/api.js';
+import { useNavigate, Link } from 'react-router-dom';
+import { api } from '../lib/api';
 
 export default function LoginPage() {
-  const [formData, setFormData] = useState({ email: '', password: '' });
-  const [error, setError] = useState(null);
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(null);
+    setError('');
     setLoading(true);
     try {
-      const res = await api.post('/auth/login', formData);
+      const res = await api.post('/auth/login', form);
       localStorage.setItem('token', res.data.accessToken);
       navigate('/');
-    } catch (err) {
-      setError(
-        err.response?.data?.message ?? 'Login failed. Check your credentials.',
-      );
+    } catch (err) { 
+      setError('Invalid email or password. Please try again.'); 
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Log in</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Email
-          </label>
-          <input
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
+    <div className="auth-page-wrapper">
+      <div className="auth-container-split">
+        
+        {/* Left Side - Branding */}
+        <div className="auth-banner">
+          <h2>Welcome Back to the Library.</h2>
+          <p>Log in to access your reading list, track your borrowed books, and reserve study spaces.</p>
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Password
-          </label>
-          <input
-            type="password"
-            name="password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-          />
-        </div>
-        {error && (
-          <p className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">
-            {error}
+
+        {/* Right Side - Form */}
+        <div className="auth-form-side">
+          <h1>Log In</h1>
+          <p className="auth-subtitle">Enter your credentials to access your account.</p>
+          
+          {error && (
+            <div style={{ color: 'var(--danger)', backgroundColor: 'var(--danger-bg)', padding: '0.75rem', borderRadius: 'var(--radius-md)', marginBottom: '1.5rem', fontSize: '0.875rem', border: '1px solid #fca5a5' }}>
+              {error}
+            </div>
+          )}
+          
+          <form onSubmit={handleSubmit}>
+            <div className="form-group">
+              <label className="form-label">Email Address</label>
+              <input 
+                type="email" 
+                required 
+                placeholder="you@example.com" 
+                onChange={e => setForm({...form, email: e.target.value})} 
+                className="form-input" 
+              />
+            </div>
+            
+            <div className="form-group">
+              <label className="form-label">Password</label>
+              <input 
+                type="password" 
+                required 
+                placeholder="••••••••" 
+                onChange={e => setForm({...form, password: e.target.value})} 
+                className="form-input" 
+              />
+            </div>
+            
+            <button 
+              type="submit" 
+              className="btn btn-primary" 
+              style={{ width: '100%', marginTop: '0.5rem', padding: '0.8rem' }}
+              disabled={loading}
+            >
+              {loading ? 'Authenticating...' : 'Log In'}
+            </button>
+          </form>
+
+          <p className="text-center mt-4 text-muted" style={{ fontSize: '0.9rem' }}>
+            Don't have an account? <Link to="/register" style={{ fontWeight: '600', color: 'var(--primary)' }}>Create one now</Link>
           </p>
-        )}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-        >
-          {loading ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
-      <p className="mt-4 text-sm text-gray-600">
-        No account?{' '}
-        <Link to="/register" className="text-indigo-600 hover:underline">
-          Register
-        </Link>
-      </p>
+        </div>
+
+      </div>
     </div>
   );
 }

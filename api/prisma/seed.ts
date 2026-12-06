@@ -177,11 +177,11 @@ main()
     await prisma.$disconnect();
   });
 
-const spaces = [
-  { name: 'Room A (4 seats)', capacity: 4 },
-  { name: 'Room B (6 seats)', capacity: 6 },
-  { name: 'Quiet Study Booth (1 seat)', capacity: 1 },
-];
-for (const s of spaces) {
-  await prisma.space.upsert({ where: { name: s.name }, update: {}, create: s });
-}
+  const spaces = [
+    { name: 'Quiet Study Booth', capacity: 1, description: 'Individual desk for deep focus.' },
+    { name: 'Collaboration Room A', capacity: 4, description: 'Whiteboard and monitor included.' },
+    { name: 'Group Project Room B', capacity: 8, description: 'Large table for team meetings.' },
+  ];
+  for (const s of spaces) {
+    await prisma.space.upsert({ where: { name: s.name }, update: {}, create: s });
+  }

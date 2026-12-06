@@ -1,48 +1,100 @@
-import { useState, useEffect, useCallback } from 'react';
-import { api } from '../lib/api.js';
-import SearchBar from '../components/SearchBar.jsx';
-import GenreFilter from '../components/GenreFilter.jsx';
-import BookGrid from '../components/BookGrid.jsx';
+// client/src/pages/HomePage.jsx
+import { Link } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext';
 
 export default function HomePage() {
-  // Shared state lives HERE — the lowest common parent of SearchBar,
-  // GenreFilter, and BookGrid.
-  const [search, setSearch] = useState('');
-  const [genreId, setGenreId] = useState(undefined);
-  const [genres, setGenres] = useState([]);
-
-  // Load genre options once
-  useEffect(() => {
-    api
-      .get('/genres')
-      .then((res) => setGenres(res.data))
-      .catch((err) => console.error('Failed to load genres:', err));
-  }, []);
-
-  // Stable callback so SearchBar's debounce effect doesn't re-schedule on every render
-  const handleSearch = useCallback((q) => {
-    setSearch(q.trim());
-  }, []);
+  const { readingList } = useReadingList();
+  const token = localStorage.getItem('token');
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Browse the Catalog</h1>
-        <p className="text-sm text-gray-600 mt-1">
-          Search by title or author, or filter by genre.
+    <div style={{ maxWidth: '900px', margin: '0 auto' }}>
+      {/* Hero Section */}
+      <div style={{ textAlign: 'center', padding: '4rem 0 3rem 0' }}>
+        <h1
+          style={{
+            fontSize: '3.5rem',
+            fontWeight: '800',
+            letterSpacing: '-1.5px',
+            lineHeight: '1.1',
+            marginBottom: '1rem',
+            color: 'var(--text-main)',
+          }}
+        >
+          Welcome to <span style={{ color: 'var(--primary)' }}>My Library</span>
+        </h1>
+        <p
+          style={{
+            fontSize: '1.25rem',
+            color: 'var(--text-muted)',
+            maxWidth: '600px',
+            margin: '0 auto 2.5rem auto',
+          }}
+        >
+          Your digital hub for discovering books, managing your reading list,
+          and booking quiet study spaces.
         </p>
+        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+          <Link
+            to="/catalog"
+            className="btn btn-primary"
+            style={{ padding: '0.8rem 2rem', fontSize: '1rem' }}
+          >
+            Browse the Catalog
+          </Link>
+          {!token && (
+            <Link
+              to="/register"
+              className="btn btn-outline"
+              style={{ padding: '0.8rem 2rem', fontSize: '1rem' }}
+            >
+              Create an Account
+            </Link>
+          )}
+        </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex-1">
-          <SearchBar onSearch={handleSearch} />
-        </div>
-        <div className="sm:w-56">
-          <GenreFilter genres={genres} value={genreId} onChange={setGenreId} />
-        </div>
-      </div>
+      {/* Feature Cards */}
+      <div className="grid-container" style={{ marginTop: '4rem' }}>
+        {/* Catalog Card */}
+        <Link
+          to="/catalog"
+          className="card"
+          style={{ textAlign: 'center', padding: '2.5rem' }}
+        >
+          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>📚</div>
+          <h3 className="card-title">Explore Books</h3>
+          <p className="card-subtitle">
+            Search thousands of titles by genre and author.
+          </p>
+        </Link>
 
-      <BookGrid genreId={genreId} search={search} />
+        {/* Reading List Card */}
+        <Link
+          to="/reading-list"
+          className="card"
+          style={{ textAlign: 'center', padding: '2.5rem' }}
+        >
+          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔖</div>
+          <h3 className="card-title">Your Reading List</h3>
+          <p className="card-subtitle">
+            You have {readingList.length} book
+            {readingList.length === 1 ? '' : 's'} saved.
+          </p>
+        </Link>
+
+        {/* Space Booking Card */}
+        <Link
+          to="/bookings"
+          className="card"
+          style={{ textAlign: 'center', padding: '2.5rem' }}
+        >
+          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🏛️</div>
+          <h3 className="card-title">Book a Space</h3>
+          <p className="card-subtitle">
+            Reserve a quiet room for your next study session.
+          </p>
+        </Link>
+      </div>
     </div>
   );
 }
