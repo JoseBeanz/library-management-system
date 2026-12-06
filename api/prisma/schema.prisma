@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -14,16 +11,32 @@ enum Role {
   LIBRARIAN
 }
 
+enum BorrowStatus {
+  REQUESTED
+  APPROVED
+  BORROWED
+  RETURNED
+  OVERDUE
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
+  password  String
   name      String
   role      Role     @default(PATRON)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Stretch: a user can write many reviews
-  reviews Review[]
+  reviews        Review[]
+  borrowRequests BorrowRequest[]
+  bookings       Booking[]
 }
 
 model Genre {
@@ -43,18 +56,16 @@ model Book {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  // Foreign key: Book references Genre rather than embedding it
   genreId Int
   genre   Genre @relation(fields: [genreId], references: [id])
 
-  // Stretch: a book can have many reviews
-  reviews Review[]
+  reviews        Review[]
+  borrowRequests BorrowRequest[]
 }
 
-// Stretch task: Review model as an extra relation
 model Review {
   id        Int      @id @default(autoincrement())
-  rating    Int      // 1–5
+  rating    Int
   comment   String?
   createdAt DateTime @default(now())
 
@@ -64,29 +75,13 @@ model Review {
   userId Int
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  @@unique([bookId, userId]) // one review per user per book
-}
-
-enum BorrowStatus {
-  REQUESTED
-  APPROVED
-  BORROWED
-  RETURNED
-  OVERDUE
-  CANCELLED
-}
-
-enum BookingStatus {
-  CONFIRMED
-  CANCELLED
+  @@unique([bookId, userId])
 }
 
 model BorrowRequest {
   id          Int          @id @default(autoincrement())
   userId      Int
   bookId      Int
-  // Snapshot of the book at request time — a historical record must not
-  // silently change if the catalog entry is later edited or deleted.
   bookTitle   String
   bookAuthor  String
   status      BorrowStatus @default(REQUESTED)
@@ -103,10 +98,11 @@ model BorrowRequest {
 }
 
 model Space {
-  id       Int       @id @default(autoincrement())
-  name     String    @unique
-  capacity Int       @default(1)
-  bookings Booking[]
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  capacity    Int       @default(1)
+  description String?
+  bookings    Booking[]
 }
 
 model Booking {
@@ -114,8 +110,8 @@ model Booking {
   spaceId   Int
   userId    Int
   date      DateTime      @db.Date
-  startTime String        // "09:00"
-  endTime   String        // "11:00"
+  startTime String
+  endTime   String
   status    BookingStatus @default(CONFIRMED)
   createdAt DateTime      @default(now())
 
@@ -123,17 +119,4 @@ model Booking {
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([spaceId, date])
-}
-
-model User {
-  // ... existing fields ...
-  reviews        Review[]
-  borrowRequests BorrowRequest[]   // ← add
-  bookings       Booking[]         // ← add
-}
-
-model Book {
-  // ... existing fields ...
-  reviews        Review[]
-  borrowRequests BorrowRequest[]   // ← add
 }
