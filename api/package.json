@@ -15,7 +15,6 @@
     "@nestjs/jwt": "^10.0.0",
     "@nestjs/passport": "^10.0.0",
     "@nestjs/platform-express": "^12.6.3",
-    "@prisma/client": "^5.0.0",
     "bcrypt": "^5.1.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",
@@ -26,7 +25,9 @@
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
-    "@prisma/prisma7": "^7.10.1"
+    "@prisma/client": "^7.10.1",
+    "@prisma/prisma7": "^7.10.1",
+    "prisma": "^7.10.1"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,
