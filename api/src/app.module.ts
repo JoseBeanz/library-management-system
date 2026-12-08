@@ -7,7 +7,7 @@ import { GenresModule } from './genres/genres.module';
 import { BorrowRequestsModule } from './borrow-requests/borrow-requests.module';
 import { SpacesModule } from './spaces/spaces.module';
 import { BookingsModule } from './bookings/bookings.module';
-import { ReviewsModule } from './reviews/reviews.module';
+//import { ReviewsModule } from './reviews/reviews.module';
 
 @Module({
   imports: [
@@ -19,7 +19,7 @@ import { ReviewsModule } from './reviews/reviews.module';
     BorrowRequestsModule,
     SpacesModule,
     BookingsModule,
-    ReviewsModule,
+    //ReviewsModule,
   ],
 })
 export class AppModule {}
