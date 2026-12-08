@@ -1,49 +1,51 @@
-***
+
+---
 
 ### 📄 `DEPLOYMENT.md`
+*(Create this file in the root of your repository)*
 
-````markdown
+```markdown
 # Deployment Guide
 
 This document outlines the steps taken to deploy the Library Management System to production and resolves the issues encountered along the way.
 
-## 1. Database (Supabase)
+## Architecture Overview
+- **Frontend:** Vercel (React + Vite)
+- **Backend:** Railway (NestJS)
+- **Database:** Railway (Managed PostgreSQL)
 
-- **Provider:** Supabase (PostgreSQL)
-- **Steps:** Created a new project, retrieved the connection string from Project Settings > Database.
-- **Configuration:** Updated the local `.env` to run `npx prisma migrate deploy` to push the schema to the production database.
+## 1. Backend & Database (Railway)
+We chose Railway to host both the NestJS API and the PostgreSQL database to leverage their private internal networking, avoiding complex connection string issues.
 
-## 2. Backend API (Render)
+### Steps Taken:
+1. Created a new project on Railway and provisioned a PostgreSQL database.
+2. Added the GitHub repository as a service.
+3. Configured the service settings:
+   - **Root Directory:** `/api`
+   - **Build Command:** `npm install && npx prisma generate && npm run build`
+   - **Start Command:** `npm run start:prod`
+4. Added Environment Variables:
+   - `DATABASE_URL` (Referenced automatically from the Railway Postgres service)
+   - `JWT_SECRET` (Generated a secure random string)
 
-- **Provider:** Render Web Service
-- **Root Directory:** `api/`
-- **Build Command:** `npm install && npx prisma generate && npm run build`
-- **Start Command:** `npm run start:prod`
-- **Environment Variables Configured:**
-  - `DATABASE_URL` (Supabase URL)
-  - `JWT_SECRET` (Generated secure string)
-  - `PORT` (Render sets this automatically, but NestJS is configured to fall back to it)
+### Issues Resolved:
+1. **Prisma Version Conflicts:** The project initially had mixed `@nestjs/*` versions and Prisma 7 RC issues. We resolved this by aligning all NestJS packages to v11 and pinning Prisma to `v5.22.0` (removing the need for `prisma.config.ts`).
+2. **Pre-Deploy Schema Push:** To avoid local IPv6/P1001 connection errors, we added a Pre-Deploy Command in Railway:
+   `npx prisma db push --schema=prisma/schema.prisma && npx prisma db seed --schema=prisma/schema.prisma`
+   This runs the migration and seeding inside Railway's internal network before the app starts.
+3. **Seed File Errors:** We updated `seed.ts` to hash passwords using `bcrypt` before insertion, and ensured all seed loops were wrapped inside the `main()` function.
 
-### Issues Resolved (Backend):
+## 2. Frontend (Vercel)
+Vercel was used for the React frontend due to its seamless Vite integration and automatic CI/CD.
 
-1. **Prisma Client not found:** The initial build failed because Render does not automatically generate the Prisma Client. _Fix:_ Added `npx prisma generate` to the build command.
-2. **Database connection refused:** Render blocks IPv6 by default. _Fix:_ Used the Supabase connection pooler URL (IPv4 compatible) instead of the direct connection URL.
+### Steps Taken:
+1. Imported the GitHub repository into Vercel.
+2. Configured the project:
+   - **Framework Preset:** Vite
+   - **Root Directory:** `client`
+3. Added Environment Variable:
+   - `VITE_API_URL` = `https://library-management-system-production-81de165c.up.railway.app`
 
-## 3. Frontend (Vercel)
-
-- **Provider:** Vercel
-- **Root Directory:** `client/`
-- **Framework Preset:** Vite
-- **Environment Variables Configured:**
-  - `VITE_API_URL` (Points to the live Render backend URL)
-
-### Issues Resolved (Frontend):
-
-1. **CORS Policy Error:** The frontend could not talk to the backend. _Fix:_ Updated `api/src/main.ts` to ensure `app.enableCors()` was called before listening.
-2. **404 on Page Refresh (Deep Linking):** Refreshing a route like `/books/1` resulted in a Vercel 404 error. _Fix:_ Added a `vercel.json` file in the `client/` directory to rewrite all requests to `index.html`:
-   ```json
-   {
-     "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
-   }
-   ```
-````
+### Issues Resolved:
+1. **CORS Policy:** Updated the NestJS `main.ts` to ensure `app.enableCors()` was called before listening, allowing the Vercel domain to communicate with the Railway API.
+2. **404 on Page Refresh:** Created a `vercel.json` file in the `client` folder to rewrite all incoming requests to `index.html`, allowing React Router to handle deep links like `/books/1`.
