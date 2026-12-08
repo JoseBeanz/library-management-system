@@ -5,34 +5,52 @@
     "build": "nest build",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "test": "jest",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "start:prod": "node dist/main",
+    "test": "vitest run",
+    "test:e2e": "vitest run test"
   },
   "dependencies": {
-    "@nestjs/common": "^10.0.0",
+    "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
-    "@nestjs/jwt": "^10.0.0",
-    "@nestjs/passport": "^10.0.0",
+    "@nestjs/jwt": "^12.0.5",
+    "@nestjs/passport": "^12.0.0",
     "@nestjs/platform-express": "^12.6.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcrypt": "^5.1.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",
     "dotenv": "^18.0.10",
     "passport": "^0.6.0",
     "passport-jwt": "^4.0.1",
+    "pg": "^8.13.1",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
-    "@prisma/client": "^7.10.1",
+    "@nestjs/cli": "^12.0.0",
+    "@nestjs/schematics": "^12.0.0",
+    "@nestjs/testing": "^12.6.3",
     "@prisma/prisma7": "^7.10.1",
-    "prisma": "^7.10.1"
+    "@types/bcrypt": "^5.0.2",
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/passport-jwt": "^4.0.1",
+    "@types/pg": "^8.11.10",
+    "@types/supertest": "^7.0.0",
+    "prisma": "^7.10.1",
+    "supertest": "^7.0.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
   },
   "allowScripts": {
     "@prisma/client@5.22.0": true,
     "@prisma/engines@7.10.1": true,
     "bcrypt@5.1.1": true,
     "prisma@7.10.1": true
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }
