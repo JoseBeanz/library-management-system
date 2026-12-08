@@ -23,3 +23,13 @@ import { ReviewsModule } from './reviews/reviews.module';
   ],
 })
 export class AppModule {}
+
+import { ReviewsModule } from './reviews/reviews.module';
+
+@Module({
+  imports: [
+    // ... other modules ...
+    ReviewsModule,
+  ],
+})
+export class AppModule {}
